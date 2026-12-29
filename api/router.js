@@ -1089,7 +1089,8 @@ async function hkfinish(req, res) {
 
 export default async function handler(req, res) {
   const u = new URL(req.url, "http://local");
-  const p = u.pathname.replace(/^\/api/, "").replace(/\/+$/, "").replace(/^\//, "");
+  let p = String(u.searchParams.get("route") || "").replace(/^\/+/, "").replace(/\/+$/, "");
+  if (!p) p = u.pathname.replace(/^\/api/, "").replace(/^\/+/, "").replace(/\/+$/, "");
   try {
     if (p === "me") return await hme(req, res);
     if (p === "auth/login") return await hlogin(req, res);

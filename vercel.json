@@ -8,6 +8,62 @@
     {
       "source": "/krunk/",
       "destination": "/index.html"
+    },
+    {
+      "source": "/api/me",
+      "destination": "/api/router?route=me"
+    },
+    {
+      "source": "/api/auth/login",
+      "destination": "/api/router?route=auth/login"
+    },
+    {
+      "source": "/api/auth/callback",
+      "destination": "/api/router?route=auth/callback"
+    },
+    {
+      "source": "/api/coins/balance",
+      "destination": "/api/router?route=coins/balance"
+    },
+    {
+      "source": "/api/coins/spend",
+      "destination": "/api/router?route=coins/spend"
+    },
+    {
+      "source": "/api/coins/grant",
+      "destination": "/api/router?route=coins/grant"
+    },
+    {
+      "source": "/api/app/budget",
+      "destination": "/api/router?route=app/budget"
+    },
+    {
+      "source": "/api/games/slots",
+      "destination": "/api/router?route=games/slots"
+    },
+    {
+      "source": "/api/games/mines/start",
+      "destination": "/api/router?route=games/mines/start"
+    },
+    {
+      "source": "/api/games/mines/click",
+      "destination": "/api/router?route=games/mines/click"
+    },
+    {
+      "source": "/api/games/crash",
+      "destination": "/api/router?route=games/crash"
+    },
+    {
+      "source": "/api/krunk/event",
+      "destination": "/api/router?route=krunk/event"
+    },
+    {
+      "source": "/api/krunk/bet",
+      "destination": "/api/router?route=krunk/bet"
+    },
+    {
+      "source": "/api/krunk/finish",
+      "destination": "/api/router?route=krunk/finish"
     }
   ],
   "headers": [

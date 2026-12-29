@@ -181,9 +181,6 @@ function wrender() {
   if (!m) return;
   $("wbal").textContent = fmt(m.bal);
   $("wmargy").textContent = m.user ? (m.margy == null ? "Нет данных" : fmt(m.margy)) : "—";
-  $("wres").textContent = fmt(m.reserve) + (m.est ? " (оценка)" : "");
-  $("west").hidden = !m.est;
-  $("wjack").lastElementChild.textContent = m.jackpot.on ? "Джекпот активен. Фонд: " + fmt(m.jackpot.pool) + " коинов." : "Джекпот спит: капитал меньше 5000.";
   $("wlim").textContent = "Депозит и вывод от " + m.mincash + ". Ставки от " + m.minbet + " до " + m.maxbet + ".";
   $("wlogin").hidden = Boolean(m.user) || !m.oauth;
   $("wdemo").hidden = Boolean(m.user);

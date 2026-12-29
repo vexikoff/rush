@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#141218">
+<meta name="theme-color" content="#121612">
 <meta name="description" content="Margy Rush — рофл-казино на марги-коинах. Слоты, мины, краш. Не настоящие деньги.">
 <title>Margy Rush</title>
 <link rel="icon" type="image/png" href="/logo.png">
@@ -91,7 +91,7 @@
   <section id="mines" class="panel" hidden>
     <div class="card">
       <div class="phead">
-        <span class="pico pink"><span data-ico="bomb"></span></span>
+        <span class="pico bad"><span data-ico="bomb"></span></span>
         <div class="ptitle">
           <h2>Убийственное количество</h2>
           <div class="deco"><span class="dt">4 мины на старте. После каждого безопасного клика плюс одна мина. Максимум 6 кликов.</span><span class="ds"><span data-ico="star"></span><span data-ico="circ"></span><span data-ico="hex"></span><span data-ico="star"></span></span></div>
@@ -138,7 +138,7 @@
   <section id="crash" class="panel" hidden>
     <div class="card">
       <div class="phead">
-        <span class="pico blue"><span data-ico="chart"></span></span>
+        <span class="pico warn"><span data-ico="chart"></span></span>
         <div class="ptitle">
           <h2>Упади, обанкроться, выйди</h2>
           <div class="deco"><span class="dt">Множитель растёт. Жми Забрать, пока не поздно. Точка краша закоммичена заранее.</span><span class="ds"><span data-ico="hex"></span><span data-ico="star"></span><span data-ico="circ"></span><span data-ico="hex"></span></span></div>
@@ -182,7 +182,7 @@
   <section id="krunk" class="panel" hidden>
     <div class="card">
       <div class="phead">
-        <span class="pico pink"><span data-ico="gift"></span></span>
+        <span class="pico"><span data-ico="gift"></span></span>
         <div class="ptitle">
           <h2>Krunk: сломай койны</h2>
           <div class="deco"><span class="dt">Кто больше поставит — забирает подарок. Банк коинов уходит тому, кто выставил подарок. Ставки не возвращаются.</span><span class="ds"><span data-ico="star"></span><span data-ico="hex"></span><span data-ico="circ"></span><span data-ico="star"></span></span></div>
@@ -246,10 +246,7 @@
     <div class="wrows">
       <div class="wrow"><span>В казино</span><b id="wbal">0</b></div>
       <div class="wrow"><span>Margy ID</span><b id="wmargy">—</b></div>
-      <div class="wrow"><span>Резерв казино</span><b id="wres">—</b></div>
     </div>
-    <div id="west" class="hint" hidden>Резерв оценочный: Margy ID не ответил.</div>
-    <div id="wjack" class="notice calm"><span data-ico="star"></span><span>Джекпот спит: капитал меньше 5000.</span></div>
     <div class="field"><label for="wdep">Депозит в казино</label><input id="wdep" class="input" type="number" min="50" step="1" value="50" inputmode="numeric"></div>
     <button id="wdepbtn" class="btn fill block" type="button">Внести</button>
     <div class="field"><label for="wwith">Вывод в Margy ID</label><input id="wwith" class="input" type="number" min="50" step="1" value="50" inputmode="numeric"></div>
