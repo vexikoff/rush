@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#141218">
+<meta name="description" content="Margy Rush — рофл-казино на марги-коинах. Слоты, мины, краш. Не настоящие деньги.">
+<title>Margy Rush</title>
+<link rel="icon" type="image/png" href="/logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Commissioner:wght@400..800&family=Ysabeau:wght@400..800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/styles.css">
+<script defer src="/app.js"></script>
+</head>
+<body data-slop="0">
+<div id="load">
+  <div class="loadbox">
+    <div class="blob"></div>
+    <div id="loadtext">Загружаем медленно, как обещали</div>
+    <div class="loadrow"><span data-ico="circ"></span><span data-ico="star"></span><span data-ico="hex"></span></div>
+  </div>
+</div>
+<div id="app">
+<header class="bar top">
+  <a class="brand" href="/" aria-label="Margy Rush">
+    <img id="logo" src="/logonobg.png" alt="Margy Rush">
+    <span id="logofb" class="logofb" hidden><span data-ico="drop"></span></span>
+  </a>
+  <div class="hspace"></div>
+  <button id="balchip" class="chip" type="button" title="Кошелёк"><span data-ico="coin"></span><b id="bal">0</b></button>
+  <button id="walbtn" class="ibtn" type="button" title="Кошелёк" aria-label="Кошелёк"><span data-ico="wallet"></span></button>
+  <button id="setbtn" class="ibtn" type="button" title="Настройки" aria-label="Настройки"><span data-ico="gear"></span></button>
+  <button id="loginbtn" class="btn sm" type="button">Войти</button>
+  <div id="userbox" class="userbox" hidden>
+    <span id="nick" class="nick"></span>
+    <button id="outbtn" class="ibtn" type="button" title="Выйти" aria-label="Выйти"><span data-ico="out"></span></button>
+  </div>
+</header>
+<div class="bar"><div id="demo" class="notice" hidden><span data-ico="warn"></span><span>Демо-режим: состояние живёт в памяти функции и может сброситься. Это не настоящие Margy Coins.</span></div></div>
+<nav class="bar tabs" id="nav" aria-label="Игры">
+  <button class="tab on" type="button" data-tab="slots">Слоты<span class="tdrop"><svg viewBox="0 0 24 14" width="22" height="13" aria-hidden="true"><path d="M2 2h20c0 6-4 10-10 10S2 8 2 2z" fill="var(--body)" stroke="var(--rim)" stroke-width="2"/></svg></span></button>
+  <button class="tab" type="button" data-tab="mines">Мины<span class="tdrop"><svg viewBox="0 0 24 14" width="22" height="13" aria-hidden="true"><path d="M2 2h20c0 6-4 10-10 10S2 8 2 2z" fill="var(--body)" stroke="var(--rim)" stroke-width="2"/></svg></span></button>
+  <button class="tab" type="button" data-tab="crash">Краш<span class="tdrop"><svg viewBox="0 0 24 14" width="22" height="13" aria-hidden="true"><path d="M2 2h20c0 6-4 10-10 10S2 8 2 2z" fill="var(--body)" stroke="var(--rim)" stroke-width="2"/></svg></span></button>
+  <a class="tab" href="/krunk" data-tab="krunk">Krunk<span class="tdrop"><svg viewBox="0 0 24 14" width="22" height="13" aria-hidden="true"><path d="M2 2h20c0 6-4 10-10 10S2 8 2 2z" fill="var(--body)" stroke="var(--rim)" stroke-width="2"/></svg></span></a>
+</nav>
+<main class="page">
+  <section id="slots" class="panel">
+    <div class="card">
+      <div class="phead">
+        <span class="pico"><span data-ico="grid"></span></span>
+        <div class="ptitle">
+          <h2>Ну типа карточки</h2>
+          <div class="deco"><span class="dt">Сетка 6×6. Выбери одну карточку. После хода покажем все, чтобы ты пожалел.</span><span class="ds"><span data-ico="circ"></span><span data-ico="star"></span><span data-ico="hex"></span><span data-ico="circ"></span></span></div>
+        </div>
+        <span class="chip mini">RTP 86%</span>
+      </div>
+      <div class="controls">
+        <div class="field">
+          <label for="sbet">Ставка</label>
+          <input id="sbet" class="input" type="number" min="5" max="100" step="1" value="10" inputmode="numeric">
+        </div>
+        <div class="quick">
+          <button class="qbtn" type="button" data-bet="sbet" data-val="5">5</button>
+          <button class="qbtn" type="button" data-bet="sbet" data-val="10">10</button>
+          <button class="qbtn" type="button" data-bet="sbet" data-val="25">25</button>
+          <button class="qbtn" type="button" data-bet="sbet" data-val="50">50</button>
+          <button class="qbtn" type="button" data-bet="sbet" data-val="max">Макс</button>
+        </div>
+        <button id="sdeal" class="btn fill" type="button"><span data-ico="grid"></span>Раздать</button>
+      </div>
+      <div id="smsg" class="msg">Поставь ставку и раздай. Коммит покажем до выбора.</div>
+      <div id="sgrid" class="grid6" aria-label="Карточки"></div>
+      <div id="sres" class="result" hidden>
+        <b id="srmult">0x</b>
+        <span id="srtext"></span>
+        <span id="srwin" class="win"></span>
+        <button id="sagain" class="btn sm" type="button">Ещё раз</button>
+      </div>
+      <details class="fair">
+        <summary><span data-ico="shield"></span>Честность раунда</summary>
+        <div class="frow"><span>Коммит</span><code id="scommit">—</code></div>
+        <div class="frow"><span>Сид сервера</span><code id="sseed">—</code></div>
+        <div class="frow"><span>Твой сид</span><code id="sclient">—</code></div>
+        <div class="frow"><button id="sverify" class="btn sm" type="button">Проверить</button><span id="svres" class="vres"></span></div>
+      </details>
+    </div>
+    <hr class="line">
+    <div class="wave" aria-hidden="true"><svg viewBox="0 0 400 20" preserveAspectRatio="none"><path d="M0 10 Q 25 0 50 10 T 100 10 T 150 10 T 200 10 T 250 10 T 300 10 T 350 10 T 400 10" fill="none" stroke="currentColor" stroke-width="3"/></svg></div>
+  </section>
+  <section id="mines" class="panel" hidden>
+    <div class="card">
+      <div class="phead">
+        <span class="pico pink"><span data-ico="bomb"></span></span>
+        <div class="ptitle">
+          <h2>Убийственное количество</h2>
+          <div class="deco"><span class="dt">4 мины на старте. После каждого безопасного клика плюс одна мина. Максимум 6 кликов.</span><span class="ds"><span data-ico="star"></span><span data-ico="circ"></span><span data-ico="hex"></span><span data-ico="star"></span></span></div>
+        </div>
+      </div>
+      <div class="controls">
+        <div class="field">
+          <label for="mbet">Ставка</label>
+          <input id="mbet" class="input" type="number" min="5" max="100" step="1" value="10" inputmode="numeric">
+        </div>
+        <div class="quick">
+          <button class="qbtn" type="button" data-bet="mbet" data-val="5">5</button>
+          <button class="qbtn" type="button" data-bet="mbet" data-val="10">10</button>
+          <button class="qbtn" type="button" data-bet="mbet" data-val="25">25</button>
+          <button class="qbtn" type="button" data-bet="mbet" data-val="50">50</button>
+          <button class="qbtn" type="button" data-bet="mbet" data-val="max">Макс</button>
+        </div>
+        <button id="mstart" class="btn fill" type="button"><span data-ico="bomb"></span>Начать</button>
+        <button id="mcash" class="btn" type="button" disabled><span data-ico="coin"></span>Забрать</button>
+      </div>
+      <div class="stats">
+        <div class="stat"><span>Множитель</span><b id="mmult">1.00x</b></div>
+        <div class="stat"><span>Клики</span><b id="mstep">0/6</b></div>
+        <div class="stat"><span>Мины</span><b id="mmines">4</b></div>
+      </div>
+      <div id="mmsg" class="msg">Начни раунд. Первый безопасный клик даёт 1.33x.</div>
+      <div id="mgrid" class="grid4" aria-label="Мины"></div>
+      <div id="mres" class="result" hidden>
+        <b id="mrmult">0x</b>
+        <span id="mrtext"></span>
+        <span id="mrwin" class="win"></span>
+      </div>
+      <details class="fair">
+        <summary><span data-ico="shield"></span>Честность раунда</summary>
+        <div class="frow"><span>Коммит</span><code id="mcommit">—</code></div>
+        <div class="frow"><span>Сид сервера</span><code id="mseed">—</code></div>
+        <div class="frow"><span>Твой сид</span><code id="mclient">—</code></div>
+        <div class="frow"><button id="mverify" class="btn sm" type="button">Проверить</button><span id="mvres" class="vres"></span></div>
+      </details>
+    </div>
+    <hr class="line">
+    <div class="wave" aria-hidden="true"><svg viewBox="0 0 400 20" preserveAspectRatio="none"><path d="M0 10 Q 25 0 50 10 T 100 10 T 150 10 T 200 10 T 250 10 T 300 10 T 350 10 T 400 10" fill="none" stroke="currentColor" stroke-width="3"/></svg></div>
+  </section>
+  <section id="crash" class="panel" hidden>
+    <div class="card">
+      <div class="phead">
+        <span class="pico blue"><span data-ico="chart"></span></span>
+        <div class="ptitle">
+          <h2>Упади, обанкроться, выйди</h2>
+          <div class="deco"><span class="dt">Множитель растёт. Жми Забрать, пока не поздно. Точка краша закоммичена заранее.</span><span class="ds"><span data-ico="hex"></span><span data-ico="star"></span><span data-ico="circ"></span><span data-ico="hex"></span></span></div>
+        </div>
+      </div>
+      <div class="crashbox">
+        <div id="cnum" class="bignum">1.00x</div>
+        <div id="cmsg" class="msg">Поставь ставку и стартуй.</div>
+      </div>
+      <div class="controls">
+        <div class="field">
+          <label for="cbet">Ставка</label>
+          <input id="cbet" class="input" type="number" min="5" max="100" step="1" value="10" inputmode="numeric">
+        </div>
+        <div class="quick">
+          <button class="qbtn" type="button" data-bet="cbet" data-val="5">5</button>
+          <button class="qbtn" type="button" data-bet="cbet" data-val="10">10</button>
+          <button class="qbtn" type="button" data-bet="cbet" data-val="25">25</button>
+          <button class="qbtn" type="button" data-bet="cbet" data-val="50">50</button>
+          <button class="qbtn" type="button" data-bet="cbet" data-val="max">Макс</button>
+        </div>
+        <button id="cstart" class="btn fill" type="button"><span data-ico="chart"></span>Старт</button>
+        <button id="ccash" class="btn" type="button" disabled><span data-ico="coin"></span>Забрать</button>
+      </div>
+      <div id="cres" class="result" hidden>
+        <b id="crmult">0x</b>
+        <span id="crtext"></span>
+        <span id="crwin" class="win"></span>
+      </div>
+      <details class="fair">
+        <summary><span data-ico="shield"></span>Честность раунда</summary>
+        <div class="frow"><span>Коммит</span><code id="ccommit">—</code></div>
+        <div class="frow"><span>Сид сервера</span><code id="cseed">—</code></div>
+        <div class="frow"><span>Твой сид</span><code id="cclient">—</code></div>
+        <div class="frow"><button id="cverify" class="btn sm" type="button">Проверить</button><span id="cvres" class="vres"></span></div>
+      </details>
+    </div>
+    <hr class="line">
+    <div class="wave" aria-hidden="true"><svg viewBox="0 0 400 20" preserveAspectRatio="none"><path d="M0 10 Q 25 0 50 10 T 100 10 T 150 10 T 200 10 T 250 10 T 300 10 T 350 10 T 400 10" fill="none" stroke="currentColor" stroke-width="3"/></svg></div>
+  </section>
+  <section id="krunk" class="panel" hidden>
+    <div class="card">
+      <div class="phead">
+        <span class="pico pink"><span data-ico="gift"></span></span>
+        <div class="ptitle">
+          <h2>Krunk: сломай койны</h2>
+          <div class="deco"><span class="dt">Кто больше поставит, тот забирает подарок и банк. Ставки не возвращаются.</span><span class="ds"><span data-ico="star"></span><span data-ico="hex"></span><span data-ico="circ"></span><span data-ico="star"></span></span></div>
+        </div>
+      </div>
+      <div id="kevent">
+        <div id="kmsg" class="msg">Ивента пока нет. Админ добавит.</div>
+        <div id="kbody" hidden>
+          <h3 id="ktitle"></h3>
+          <p id="kdesc" class="msg"></p>
+          <div class="prize"><span data-ico="gift"></span><span id="kprize"></span></div>
+          <img id="kphoto" class="kphoto" alt="Подарок" hidden>
+          <div class="stats">
+            <div class="stat"><span>До конца</span><b id="ktimer">—</b></div>
+            <div class="stat"><span>Банк</span><b id="kpot">0</b></div>
+            <div class="stat"><span>Твоя ставка</span><b id="kmy">0</b></div>
+          </div>
+          <div id="kleader" class="leader" hidden><span class="lhead"><span data-ico="star"></span>Лидер</span><b id="kleaderv"></b></div>
+          <div class="field">
+            <label for="kbet">Ставка</label>
+            <input id="kbet" class="input" type="number" min="5" step="1" value="10" inputmode="numeric">
+          </div>
+          <div class="krow">
+            <button id="kbetbtn" class="btn fill" type="button"><span data-ico="coin"></span>Поставить</button>
+            <button id="kmark" class="btn" type="button" hidden><span data-ico="user"></span>Отметиться в профиле</button>
+          </div>
+          <div id="kboard" class="board"></div>
+        </div>
+      </div>
+      <div class="krow">
+        <button id="klogin" class="btn" type="button" hidden>Войти через Margy ID</button>
+        <button id="kklogin" class="btn" type="button" hidden>Войти через Krunk</button>
+      </div>
+      <div id="kadmin" class="adminbox" hidden>
+        <h3>Панель инициатора</h3>
+        <div class="field"><label for="katitle">Название</label><input id="katitle" class="input" type="text" maxlength="80"></div>
+        <div class="field"><label for="kaprize">Подарок</label><input id="kaprize" class="input" type="text" maxlength="200"></div>
+        <div class="field"><label for="kadesc">Описание</label><textarea id="kadesc" class="input textarea" maxlength="400"></textarea></div>
+        <div class="field"><label for="kaends">Дедлайн</label><input id="kaends" class="input" type="datetime-local"></div>
+        <div class="field"><label for="kaphoto">Фото подарка (ссылка, админ добавит позже)</label><input id="kaphoto" class="input" type="url" maxlength="500"></div>
+        <div class="krow">
+          <button id="ksave" class="btn fill" type="button">Сохранить ивент</button>
+          <button id="kpicbtn" class="btn" type="button">Обновить фото</button>
+          <button id="kfinish" class="btn bad" type="button">Завершить и выплатить</button>
+        </div>
+      </div>
+    </div>
+    <hr class="line">
+    <div class="wave" aria-hidden="true"><svg viewBox="0 0 400 20" preserveAspectRatio="none"><path d="M0 10 Q 25 0 50 10 T 100 10 T 150 10 T 200 10 T 250 10 T 300 10 T 350 10 T 400 10" fill="none" stroke="currentColor" stroke-width="3"/></svg></div>
+  </section>
+</main>
+<footer class="bar foot">
+  <p>Поддержка: не поможем. Только Нарезанному поможем. Тебе — нет.</p>
+  <button id="polbtn" class="linkbtn" type="button">Политика конфиденциальности</button>
+</footer>
+</div>
+<div id="toasts" aria-live="polite"></div>
+<div id="walletm" class="veil" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-label="Кошелёк">
+    <div class="shead"><h2>Кошелёк</h2><button id="wclose" class="ibtn" type="button" aria-label="Закрыть"><span data-ico="x"></span></button></div>
+    <div class="wrows">
+      <div class="wrow"><span>В казино</span><b id="wbal">0</b></div>
+      <div class="wrow"><span>Margy ID</span><b id="wmargy">—</b></div>
+      <div class="wrow"><span>Резерв казино</span><b id="wres">—</b></div>
+    </div>
+    <div id="west" class="hint" hidden>Резерв оценочный: Margy ID не ответил.</div>
+    <div id="wjack" class="notice calm"><span data-ico="star"></span><span>Джекпот спит: капитал меньше 5000.</span></div>
+    <div class="field"><label for="wdep">Депозит в казино</label><input id="wdep" class="input" type="number" min="50" step="1" value="50" inputmode="numeric"></div>
+    <button id="wdepbtn" class="btn fill block" type="button">Внести</button>
+    <div class="field"><label for="wwith">Вывод в Margy ID</label><input id="wwith" class="input" type="number" min="50" step="1" value="50" inputmode="numeric"></div>
+    <button id="wwithbtn" class="btn block" type="button">Вывести</button>
+    <div id="wlim" class="hint">Депозит и вывод от 50. Ставки от 5 до 100.</div>
+    <div class="krow">
+      <button id="wlogin" class="btn" type="button" hidden>Войти через Margy ID</button>
+      <button id="wdemo" class="btn" type="button" hidden>Демо-вход</button>
+      <button id="wrefresh" class="btn sm" type="button">Обновить</button>
+    </div>
+  </div>
+</div>
+<div id="setm" class="veil" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-label="Настройки">
+    <div class="shead"><h2>Настройки</h2><button id="setclose" class="ibtn" type="button" aria-label="Закрыть"><span data-ico="x"></span></button></div>
+    <div class="setrow">
+      <div class="settext">
+        <b>Материал слоп</b>
+        <p class="msg">Декоративные подписи и разделители превращаются в кружки, звёзды, многоугольники и волны. Цифры, ставки, кнопки и названия игр не трогаем.</p>
+      </div>
+      <button id="slopt" class="switch" type="button" aria-pressed="false" aria-label="Материал слоп"><span class="knob"></span></button>
+    </div>
+    <p class="hint">Движение уважает prefers-reduced-motion системы.</p>
+  </div>
+</div>
+<div id="policym" class="veil" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-label="Политика конфиденциальности">
+    <div class="shead"><h2>Политика конфиденциальности</h2><button id="polx" class="ibtn" type="button" aria-label="Закрыть"><span data-ico="x"></span></button></div>
+    <div class="policy">
+      <h3>Кто это сделал</h3>
+      <p>Margy Rush — фанатский рофл-проект. Его не создавал Нарезанный, и он никак не связан с ним официально. При разработке использовался ИИ.</p>
+      <h3>Деньги</h3>
+      <p>Здесь нет реальных денег. Только виртуальные Margy Coins из Margy ID. Выплаты округляются вниз, гарантий нет, казино рофляное.</p>
+      <h3>Данные</h3>
+      <p>Сессия хранится в HttpOnly-cookie с шифрованием и подписью. Токены Margy ID живут на сервере, в браузер не отдаются и в логи не пишутся. В localStorage лежит только настройка темы и ids незавершённых раундов. Аналитики и трекеров нет.</p>
+      <h3>Честность</h3>
+      <p>Генерация только на сервере, commit-reveal: хеш сида показывается до хода, сид раскрывается после. Твой сид влияет на исход, ставка на исход не влияет. Проверка кнопкой «Проверить» в каждой игре.</p>
+      <h3>Хранение</h3>
+      <p>Состояние в Vercel KV. Если KV не подключён, включается демо-режим в памяти функции, и всё может сброситься в любой момент.</p>
+      <h3>Поддержка</h3>
+      <p>Её нет. Только Нарезанному поможем. Тебе — нет.</p>
+    </div>
+  </div>
+</div>
+<noscript><div class="noscript">Без JavaScript казино не работает. Как и жизнь.</div></noscript>
+</body>
+</html>
