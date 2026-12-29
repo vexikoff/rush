@@ -171,7 +171,7 @@ function betvalid(bet) {
 
 function needuser() {
   if (st.me && st.me.user) return true;
-  toast("Сначала войди или включи демо-вход", true);
+  toast("Сначала войди через Margy ID", true);
   openm("walletm");
   return false;
 }
@@ -183,17 +183,15 @@ function wrender() {
   $("wmargy").textContent = m.user ? (m.margy == null ? "Нет данных" : fmt(m.margy)) : "—";
   $("wlim").textContent = "Депозит и вывод от " + m.mincash + ". Ставки от " + m.minbet + " до " + m.maxbet + ".";
   $("wlogin").hidden = Boolean(m.user) || !m.oauth;
-  $("wdemo").hidden = Boolean(m.user);
 }
 
 function renderme() {
   const m = st.me;
   if (!m) return;
   $("bal").textContent = fmt(m.bal);
-  $("demo").hidden = !m.demo;
   $("loginbtn").hidden = Boolean(m.user);
   $("userbox").hidden = !m.user;
-  if (m.user) $("nick").textContent = m.user.nick + (m.user.demo ? " (демо)" : "");
+  if (m.user) $("nick").textContent = m.user.nick;
   $("sbet").max = String(m.maxbet);
   $("mbet").max = String(m.maxbet);
   $("cbet").max = String(m.maxbet);
@@ -206,11 +204,11 @@ async function refresh() {
 }
 
 async function wrefresh() {
+  if (!st.me) {
+    try { await refresh(); } catch (e) { toast(e.message, true); return; }
+  }
   try {
     const b = await api("/api/app/budget");
-    st.me.reserve = b.reserve;
-    st.me.est = b.est;
-    st.me.jackpot = b.jackpot;
     st.me.maxbet = b.maxbet;
     st.me.minbet = b.minbet;
     st.me.mincash = b.mincash;
@@ -805,7 +803,7 @@ function krender() {
   } else {
     $("kphoto").hidden = true;
   }
-  $("kpot").textContent = fmt(r.pot) + (r.potdemo > 0 ? " + " + fmt(r.potdemo) + " демо" : "");
+  $("kpot").textContent = fmt(r.pot);
   $("kmy").textContent = fmt(r.my);
   if (r.leader) {
     $("kleader").hidden = false;
@@ -819,7 +817,7 @@ function krender() {
     const row = document.createElement("div");
     row.className = "brow";
     const left = document.createElement("span");
-    left.textContent = (i + 1) + ". " + x.nick + (x.demo ? " (демо)" : "");
+    left.textContent = (i + 1) + ". " + x.nick;
     const right = document.createElement("b");
     right.textContent = fmt(x.total);
     row.appendChild(left);
@@ -991,9 +989,8 @@ async function loadseq() {
 
 function bindall() {
   const logo = $("logo");
-  const fb = () => { logo.hidden = true; $("logofb").hidden = false; };
-  logo.addEventListener("error", fb);
-  if (logo.complete && logo.naturalWidth === 0) fb();
+  logo.addEventListener("error", () => { logo.hidden = true; });
+  if (logo.complete && logo.naturalWidth === 0) logo.hidden = true;
   $("balchip").addEventListener("click", () => { openm("walletm"); wrefresh(); });
   $("walbtn").addEventListener("click", () => { openm("walletm"); wrefresh(); });
   $("setbtn").addEventListener("click", () => openm("setm"));
@@ -1009,8 +1006,7 @@ function bindall() {
   });
   $("loginbtn").addEventListener("click", () => {
     if (!st.me || !st.me.oauth) {
-      toast("OAuth не настроен на сервере. Используй демо-вход в кошельке.", true);
-      openm("walletm");
+      toast("OAuth не настроен: на сервере нет MARGY_CLIENT_SECRET или SESSION_SECRET", true);
       return;
     }
     location.href = "/api/auth/login?app=main";
@@ -1018,15 +1014,6 @@ function bindall() {
   $("wlogin").addEventListener("click", () => { location.href = "/api/auth/login?app=main"; });
   $("klogin").addEventListener("click", () => { location.href = "/api/auth/login?app=main"; });
   $("kklogin").addEventListener("click", () => { location.href = "/api/auth/login?app=krunk"; });
-  $("wdemo").addEventListener("click", async () => {
-    $("wdemo").disabled = true;
-    try {
-      await api("/api/me", "POST", { action: "demo" });
-      await refresh();
-      toast("Демо-вход включён. Коины ненастоящие.");
-    } catch (e) { toast(e.message, true); }
-    finally { $("wdemo").disabled = false; }
-  });
   $("outbtn").addEventListener("click", async () => {
     try {
       await api("/api/me", "POST", { action: "logout" });

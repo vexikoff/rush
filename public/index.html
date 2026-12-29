@@ -16,16 +16,20 @@
 <body data-slop="0">
 <div id="load">
   <div class="loadbox">
-    <div class="blob"></div>
+    <div class="morph">
+      <svg viewBox="0 0 100 100" aria-hidden="true">
+        <path fill="var(--rim)" d="M50 2 C58 30 70 42 98 50 C70 58 58 70 50 98 C42 70 30 58 2 50 C30 42 42 30 50 2 Z">
+          <animate attributeName="d" dur="5.6s" repeatCount="indefinite" calcMode="linear" keyTimes="0;0.1428;0.2857;0.4285;0.5714;0.7142;0.8571;1" values="M50 2 C58 30 70 42 98 50 C70 58 58 70 50 98 C42 70 30 58 2 50 C30 42 42 30 50 2 Z;M50 10 C72 10 90 28 90 50 C90 72 72 90 50 90 C28 90 10 72 10 50 C10 28 28 10 50 10 Z;M50 8 C70 20 88 34 84 56 C80 78 66 92 50 92 C34 92 20 78 16 56 C12 34 30 20 50 8 Z;M50 30 C78 30 96 38 96 50 C96 62 78 70 50 70 C22 70 4 62 4 50 C4 38 22 30 50 30 Z;M20 20 C40 18 60 18 80 20 C82 40 82 60 80 80 C60 82 40 82 20 80 C18 60 18 40 20 20 Z;M50 6 C70 6 78 26 78 50 C78 74 70 94 50 94 C30 94 22 74 22 50 C22 26 30 6 50 6 Z;M50 22 C65 22 78 35 78 50 C78 65 65 78 50 78 C35 78 22 65 22 50 C22 35 35 22 50 22 Z;M50 2 C58 30 70 42 98 50 C70 58 58 70 50 98 C42 70 30 58 2 50 C30 42 42 30 50 2 Z"/>
+        </path>
+      </svg>
+    </div>
     <div id="loadtext">Загружаем медленно, как обещали</div>
-    <div class="loadrow"><span data-ico="circ"></span><span data-ico="star"></span><span data-ico="hex"></span></div>
   </div>
 </div>
 <div id="app">
 <header class="bar top">
   <a class="brand" href="/" aria-label="Margy Rush">
     <img id="logo" src="/logonobg.png" alt="Margy Rush">
-    <span id="logofb" class="logofb" hidden><span data-ico="drop"></span></span>
   </a>
   <div class="hspace"></div>
   <button id="balchip" class="chip" type="button" title="Кошелёк"><span data-ico="coin"></span><b id="bal">0</b></button>
@@ -37,12 +41,11 @@
     <button id="outbtn" class="ibtn" type="button" title="Выйти" aria-label="Выйти"><span data-ico="out"></span></button>
   </div>
 </header>
-<div class="bar"><div id="demo" class="notice" hidden><span data-ico="warn"></span><span>Демо-режим: состояние живёт в памяти функции и может сброситься. Это не настоящие Margy Coins.</span></div></div>
 <nav class="bar tabs" id="nav" aria-label="Игры">
-  <button class="tab on" type="button" data-tab="slots">Слоты<span class="tdrop"><svg viewBox="0 0 24 14" width="22" height="13" aria-hidden="true"><path d="M2 2h20c0 6-4 10-10 10S2 8 2 2z" fill="var(--body)" stroke="var(--rim)" stroke-width="2"/></svg></span></button>
-  <button class="tab" type="button" data-tab="mines">Мины<span class="tdrop"><svg viewBox="0 0 24 14" width="22" height="13" aria-hidden="true"><path d="M2 2h20c0 6-4 10-10 10S2 8 2 2z" fill="var(--body)" stroke="var(--rim)" stroke-width="2"/></svg></span></button>
-  <button class="tab" type="button" data-tab="crash">Краш<span class="tdrop"><svg viewBox="0 0 24 14" width="22" height="13" aria-hidden="true"><path d="M2 2h20c0 6-4 10-10 10S2 8 2 2z" fill="var(--body)" stroke="var(--rim)" stroke-width="2"/></svg></span></button>
-  <a class="tab" href="/krunk" data-tab="krunk">Krunk<span class="tdrop"><svg viewBox="0 0 24 14" width="22" height="13" aria-hidden="true"><path d="M2 2h20c0 6-4 10-10 10S2 8 2 2z" fill="var(--body)" stroke="var(--rim)" stroke-width="2"/></svg></span></a>
+  <button class="tab on" type="button" data-tab="slots">Слоты</button>
+  <button class="tab" type="button" data-tab="mines">Мины</button>
+  <button class="tab" type="button" data-tab="crash">Краш</button>
+  <a class="tab" href="/krunk" data-tab="krunk">Krunk</a>
 </nav>
 <main class="page">
   <section id="slots" class="panel">
@@ -254,7 +257,6 @@
     <div id="wlim" class="hint">Депозит и вывод от 50. Ставки от 5 до 100.</div>
     <div class="krow">
       <button id="wlogin" class="btn" type="button" hidden>Войти через Margy ID</button>
-      <button id="wdemo" class="btn" type="button" hidden>Демо-вход</button>
       <button id="wrefresh" class="btn sm" type="button">Обновить</button>
     </div>
   </div>
@@ -285,7 +287,7 @@
       <h3>Честность</h3>
       <p>Генерация только на сервере, commit-reveal: хеш сида показывается до хода, сид раскрывается после. Твой сид влияет на исход, ставка на исход не влияет. Проверка кнопкой «Проверить» в каждой игре.</p>
       <h3>Хранение</h3>
-      <p>Состояние в Vercel KV. Если KV не подключён, включается демо-режим в памяти функции, и всё может сброситься в любой момент.</p>
+      <p>Состояние в Vercel KV через Upstash. Без хранилища данные живут в памяти функции и сбрасываются при холодном старте.</p>
       <h3>Поддержка</h3>
       <p>Её нет. Только Нарезанному поможем. Тебе — нет.</p>
     </div>
