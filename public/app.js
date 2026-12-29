@@ -89,10 +89,9 @@ function inknode(name, into, cls) {
 
 const ink = {
   on: false,
-  art: null, roof: null, hang: null,
-  back: null, seat: null, rim: null, clip: null, nav: null, ready: false,
-  W: 0, TOP: 0, ring: 22,
-  x: new Spring(0, 170, 14),
+  art: null, roof: null, hang: null, seat: null,
+  ready: false,
+  W: 0, TOP: 0, ring: 20,
   pull: new Spring(0, 130, 11),
   fat: new Spring(0, 150, 9),
   left: new Spring(0, 210, 21),
@@ -108,61 +107,48 @@ function neck(cx, top, base, waist, cy, rx, ry) {
     "C" + (cx + waist) + "," + mix(top, s, 0.28) + " " + (cx + base * 0.42) + "," + top + " " + (cx + base) + "," + top + "Z";
 }
 
-function oildraw() {
+function inkdraw() {
   if (!ink.art) return;
   const W = ink.W;
-  const at = ink.x.x;
+  const at = (ink.left.x + ink.right.x) / 2;
   const deep = 54;
   const side = 34;
   const rest = W - at;
   const near = at < 260 ? deep : side;
-  const cy = ink.TOP - ink.ring + 8 + ink.pull.x;
+  const cy = ink.TOP + 6 + ink.pull.x;
+  const ring = ink.ring;
   ink.art.setAttribute("width", W);
-  ink.art.setAttribute("height", ink.TOP + 40);
+  ink.art.setAttribute("height", Math.max(140, ink.TOP + 92));
   ink.roof.setAttribute("d", "M0,0H" + W + "V" + side + "C" + (W - rest * 0.37) + "," + side + " " + (W - rest * 0.5) + "," + deep + " " + at + "," + deep +
     "C" + at * 0.5 + "," + deep + " " + at * 0.37 + "," + near + " 0," + near + "Z");
-  ink.hang.setAttribute("d", cy - ink.ring > deep - 6 ? neck(at, deep - 5, 64, clamp(16 + ink.fat.x - Math.max(0, ink.pull.x) * 0.14, 6, 30), cy, ink.ring, ink.ring) :
-    "M" + (at - ink.ring) + "," + cy + "a" + ink.ring + "," + ink.ring + " 0 1 0 " + ink.ring * 2 + ",0a" + ink.ring + "," + ink.ring + " 0 1 0 " + -ink.ring * 2 + ",0Z");
-}
-
-function tabdraw() {
-  if (!ink.back) return;
+  ink.hang.setAttribute("d", cy - ring > deep - 6 ? neck(at, deep - 5, 64, clamp(16 + ink.fat.x - Math.max(0, ink.pull.x) * 0.14, 6, 30), cy, ring, ring) :
+    "M" + (at - ring) + "," + cy + "a" + ring + "," + ring + " 0 1 0 " + ring * 2 + ",0a" + ring + "," + ring + " 0 1 0 " + -ring * 2 + ",0Z");
   const w = ink.right.x - ink.left.x;
-  const rest = Math.max(1, ink.right.to - ink.left.to);
-  const h = 42 * clamp(1 - (w - rest) / rest * 0.22, 0.7, 1.06);
-  if (w < 8) return;
-  const cx = (ink.left.x + ink.right.x) / 2;
-  const cy = 23.5;
+  const restw = Math.max(1, ink.right.to - ink.left.to);
+  if (w < 8) { ink.seat.setAttribute("d", ""); return; }
+  const h = 52 * clamp(1 - (w - restw) / restw * 0.22, 0.7, 1.06);
+  const scy = ink.TOP + 26;
   const r = Math.min(h, w) / 2;
-  const l = cx - w / 2;
-  const q = cx + w / 2;
-  const top = cy - h / 2;
-  const low = cy + h / 2 + 3.5 * clamp(ink.drip.x, -0.6, 2.6);
+  const l = at - w / 2;
+  const q = at + w / 2;
+  const top = scy - h / 2;
+  const low = scy + h / 2 + 6 + 3.5 * clamp(ink.drip.x, -0.6, 2.6);
   const reach = Math.max(w * 0.5 - r * 1.16, w * 0.16);
-  const side = cy + (low - cy) * 0.64;
-  const under = "C" + q + "," + side + " " + (cx + reach) + "," + low + " " + cx + "," + low + "C" + (cx - reach) + "," + low + " " + l + "," + side + " " + l + "," + cy;
-  const shape = "M" + l + "," + cy + "A" + r + "," + h / 2 + " 0 0 1 " + (l + r) + "," + top + "L" + (q - r) + "," + top + "A" + r + "," + h / 2 + " 0 0 1 " + q + "," + cy + under + "Z";
-  ink.seat.setAttribute("d", shape);
-  ink.clip.setAttribute("d", shape);
-  ink.rim.setAttribute("d", "M" + q + "," + cy + under);
-  const whole = ink.rim.getTotalLength();
-  const skip = Math.min(whole * 0.13, r * 0.62);
-  ink.rim.style.strokeDasharray = Math.max(0, whole - skip * 2) + " " + whole * 2;
-  ink.rim.style.strokeDashoffset = -skip;
+  const sidey = scy + (low - scy) * 0.64;
+  const under = "C" + q + "," + sidey + " " + (at + reach) + "," + low + " " + at + "," + low + "C" + (at - reach) + "," + low + " " + l + "," + sidey + " " + l + "," + scy;
+  ink.seat.setAttribute("d", "M" + l + "," + scy + "A" + r + "," + h / 2 + " 0 0 1 " + (l + r) + "," + top + "L" + (q - r) + "," + top + "A" + r + "," + h / 2 + " 0 0 1 " + q + "," + scy + under + "Z");
 }
 
 function inkstep(dt) {
   if (!ink.on) return false;
-  ink.x.step(dt);
   ink.pull.step(dt);
   ink.fat.step(dt);
   ink.left.step(dt);
   ink.right.step(dt);
   ink.drip.step(dt);
-  const busy = !ink.x.still(0.4) || !ink.pull.still(0.05) || !ink.fat.still(0.03) || !ink.left.still(0.4) || !ink.right.still(0.4) || !ink.drip.still(0.01);
-  if (!busy) { ink.x.snap(); ink.pull.snap(); ink.fat.snap(); ink.left.snap(); ink.right.snap(); ink.drip.snap(); }
-  oildraw();
-  tabdraw();
+  const busy = !ink.pull.still(0.05) || !ink.fat.still(0.03) || !ink.left.still(0.4) || !ink.right.still(0.4) || !ink.drip.still(0.01);
+  if (!busy) { ink.pull.snap(); ink.fat.snap(); ink.left.snap(); ink.right.snap(); ink.drip.snap(); }
+  inkdraw();
   return busy;
 }
 
@@ -171,59 +157,16 @@ function inkmeasure() {
   const on = document.querySelector("#nav .tab.on");
   if (!on) return;
   const b = on.getBoundingClientRect();
-  ink.x.to = b.left + b.width / 2;
-  ink.TOP = b.top + window.scrollY;
-  if (!ink.ready || calm) {
-    ink.ready = true;
-    ink.x.snap();
-    ink.pull.snap();
-    ink.fat.snap();
-  }
-  oildraw();
-}
-
-function inkgoto() {
-  if (!ink.on) return;
-  const on = document.querySelector("#nav .tab.on");
-  if (!on) return;
-  const b = on.getBoundingClientRect();
-  const nx = b.left + b.width / 2;
-  const forward = nx > ink.x.to;
-  ink.x.to = nx;
-  ink.TOP = b.top + window.scrollY;
-  ink.x.k = forward ? 260 : 120;
-  ink.pull.v -= 80;
-  ink.fat.v += 30;
-  run(inkstep);
+  ink.TOP = b.top;
 }
 
 function inktabs(first) {
-  if (!ink.on || !ink.back) return;
+  if (!ink.on) return;
   const now = $("nav");
-  if (!now) { ink.nav = ink.back = null; return; }
-  if (now !== ink.nav) {
-    const scroll = ink.nav ? ink.nav.scrollLeft : 0;
-    ink.nav = now;
-    const back = document.createElementNS(SVG, "svg");
-    back.setAttribute("class", "tabdrop");
-    back.setAttribute("aria-hidden", "true");
-    const defs = inknode("defs", back);
-    const cp = inknode("clipPath", defs);
-    cp.id = "tabdropclip";
-    ink.clip = inknode("path", cp);
-    ink.seat = inknode("path", back, "drop-body");
-    const g = inknode("g", back);
-    g.setAttribute("clip-path", "url(#tabdropclip)");
-    ink.rim = inknode("path", g, "drop-rim");
-    now.prepend(back);
-    ink.back = back;
-    now.scrollLeft = scroll;
-  }
-  const on = now.querySelector(".tab.on");
-  if (!on) return;
-  ink.back.setAttribute("width", now.scrollWidth);
-  ink.back.setAttribute("height", 52);
-  const l = on.offsetLeft;
+  const on = now ? now.querySelector(".tab.on") : null;
+  if (!now || !on) return;
+  const nb = now.getBoundingClientRect();
+  const l = nb.left + on.offsetLeft;
   const r = l + on.offsetWidth;
   const forward = r > ink.right.to;
   ink.left.to = l;
@@ -232,18 +175,41 @@ function inktabs(first) {
   const under = l - 16;
   if (now.scrollLeft < over) now.scrollLeft = over;
   if (now.scrollLeft > under) now.scrollLeft = under;
+  inkmeasure();
   if (!ink.ready || first || calm) {
     ink.ready = true;
     ink.left.snap();
     ink.right.snap();
-    tabdraw();
+    ink.pull.snap();
+    ink.fat.snap();
+    ink.drip.snap();
+    inkdraw();
     return;
   }
   ink.right.k = forward ? 340 : 150;
   ink.left.k = forward ? 150 : 340;
   ink.drip.v -= 7;
-  tabdraw();
+  ink.pull.v -= 40;
+  ink.fat.v += 26;
+  inkdraw();
   run(inkstep);
+}
+
+let inkscrollq = false;
+function inkscroll() {
+  if (inkscrollq) return;
+  inkscrollq = true;
+  requestAnimationFrame(() => {
+    inkscrollq = false;
+    if (!ink.on) return;
+    inkmeasure();
+    inkdraw();
+  });
+}
+
+function inkresize() {
+  inkmeasure();
+  inktabs(true);
 }
 
 function inkstart() {
@@ -256,14 +222,10 @@ function inkstart() {
   ink.art = art;
   ink.roof = inknode("path", art, "oil-roof");
   ink.hang = inknode("path", art, "oil-hang");
-  inkmeasure();
-  inktabs(true);
+  ink.seat = inknode("path", art, "oil-seat");
   window.addEventListener("resize", inkresize);
+  window.addEventListener("scroll", inkscroll, { passive: true });
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(inkresize);
-}
-
-function inkresize() {
-  inkmeasure();
   inktabs(true);
 }
 
@@ -271,11 +233,9 @@ function inkstop() {
   if (!ink.on) return;
   ink.on = false;
   window.removeEventListener("resize", inkresize);
+  window.removeEventListener("scroll", inkscroll);
   if (ink.art) ink.art.remove();
-  if (ink.back) ink.back.remove();
-  ink.art = ink.roof = ink.hang = null;
-  ink.back = ink.seat = ink.rim = ink.clip = null;
-  ink.nav = null;
+  ink.art = ink.roof = ink.hang = ink.seat = null;
   ink.ready = false;
 }
 
@@ -1174,8 +1134,6 @@ function showtab(name) {
   document.querySelectorAll("#nav .tab").forEach(el => {
     el.classList.toggle("on", el.getAttribute("data-tab") === name);
   });
-  inkmeasure();
-  inkgoto();
   inktabs(false);
   playEnter($(name));
   if (name === "krunk" && st.me) kload();
@@ -1442,8 +1400,6 @@ async function loadseq() {
   setTimeout(() => {
     $("load").hidden = true;
     playEnter(document);
-    inkmeasure();
-    oildraw();
     inktabs(true);
   }, 400);
 }
@@ -1519,7 +1475,6 @@ function bindall() {
     p.ink = !p.ink;
     localStorage.setItem("mrink", p.ink ? "1" : "0");
     prefsapply(p);
-    if (p.ink) { inkmeasure(); inktabs(true); }
   });
   $("sdeal").addEventListener("click", deal);
   $("sagain").addEventListener("click", sreset);
