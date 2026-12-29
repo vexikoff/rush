@@ -277,6 +277,21 @@ function cpoint(u, v) {
   return Math.round((2.41 + 1.19 * v) * 100) / 100;
 }
 
+function prefsload() {
+  const a = Number(localStorage.getItem("mranim"));
+  const z = Number(localStorage.getItem("mrzoom"));
+  return { a: Number.isFinite(a) && a >= 0 && a <= 100 ? a : 100, z: Number.isFinite(z) && z >= 90 && z <= 115 ? z : 100 };
+}
+
+function prefsapply(p) {
+  document.documentElement.style.setProperty("--anim", String(p.a / 100));
+  document.body.style.zoom = String(p.z / 100);
+  $("anim").value = String(p.a);
+  $("zoom").value = String(p.z);
+  $("animv").textContent = p.a + "%";
+  $("zoomv").textContent = p.z + "%";
+}
+
 function renderbal() {
   const m = st.me;
   if (!m) return;
@@ -327,6 +342,7 @@ function renderme() {
   if (!m) return;
   $("loginbtn").hidden = Boolean(m.user);
   $("pbtn").hidden = !m.user;
+  $("invbtn").hidden = !m.user;
   if (m.user) {
     $("pnick").textContent = m.user.nick;
     $("pid").textContent = m.user.id;
@@ -356,6 +372,33 @@ async function wrefresh() {
       st.me.queued = c.queued || 0;
     }
     renderme();
+  } catch (e) { toast(e.message, true); }
+}
+
+async function invload() {
+  try {
+    const r = await api("/api/inv");
+    const list = $("invlist");
+    list.innerHTML = "";
+    if (!r.items || r.items.length === 0) {
+      const p = document.createElement("p");
+      p.className = "msg";
+      p.textContent = "Пока пусто. Выигрывай ивенты Krunk.";
+      list.appendChild(p);
+    } else {
+      r.items.forEach(x => {
+        const row = document.createElement("div");
+        row.className = "invrow";
+        const left = document.createElement("span");
+        left.textContent = x.item;
+        const right = document.createElement("b");
+        right.textContent = new Date(x.t).toLocaleDateString("ru-RU");
+        row.appendChild(left);
+        row.appendChild(right);
+        list.appendChild(row);
+      });
+    }
+    $("invnote").textContent = r.sellnote || "Продать можно будет позже. Админ напишет, когда будет готов.";
   } catch (e) { toast(e.message, true); }
 }
 
@@ -481,7 +524,7 @@ function mgrid(armed) {
 
 function mstats() {
   $("mmult").textContent = st.mmult.toFixed(2) + "x";
-  $("mstep").textContent = st.mstep + "/6";
+  $("mstep").textContent = String(st.mstep);
   $("mmines").textContent = String(st.mmines);
 }
 
@@ -552,7 +595,7 @@ async function mclick(i) {
     cells[i].innerHTML = ico("check");
     cells[i].disabled = true;
     mstats();
-    $("mmsg").textContent = "Безопасно. Множитель " + r.mult.toFixed(2) + "x. Дальше мин больше.";
+    $("mmsg").textContent = r.auto ? "Все безопасные клетки открыты. Автовыигрыш." : "Безопасно. Множитель " + r.mult.toFixed(2) + "x. Дальше мин больше.";
   } catch (e) { toast(e.message, true); }
 }
 
@@ -640,20 +683,20 @@ async function mlayout(seed, client, clicks) {
   const cells = [];
   for (let i = 0; i < 16; i++) cells.push({ i, h: await sha(seed + ":" + client + ":o:" + i) });
   cells.sort((a, b) => a.h < b.h ? -1 : a.h > b.h ? 1 : 0);
-  const mines = cells.slice(0, 4).map(x => x.i);
+  let mines = cells.slice(0, 4).map(x => x.i);
   const revealed = [];
   for (let s = 0; s < clicks.length; s++) {
     const cell = clicks[s];
     if (mines.includes(cell)) break;
     revealed.push(cell);
     const step = s + 1;
-    if (step < 6) {
-      const cands = [];
-      for (let i = 0; i < 16; i++) {
-        if (!revealed.includes(i) && !mines.includes(i)) cands.push({ i, h: await sha(seed + ":" + client + ":a:" + step + ":" + i) });
-      }
+    const cands = [];
+    for (let i = 0; i < 16; i++) {
+      if (!revealed.includes(i) && !mines.includes(i)) cands.push({ i, h: await sha(seed + ":" + client + ":a:" + step + ":" + i) });
+    }
+    if (cands.length > 0) {
       cands.sort((a, b) => a.h < b.h ? -1 : a.h > b.h ? 1 : 0);
-      mines.push(cands[0].i);
+      mines = mines.concat([cands[0].i]);
     }
   }
   return { mines, safe: revealed.length };
@@ -673,7 +716,7 @@ async function mver() {
   const b = (r.layout || []).slice().sort((x, y) => x - y).join(",");
   const steps = [1.33, 1.2, 1.1, 1.08, 1.05, 1.03];
   let mult = 1;
-  for (let i = 0; i < rep.safe; i++) mult = Math.round(mult * steps[i] * 10000) / 10000;
+  for (let i = 0; i < rep.safe; i++) mult = Math.round(mult * (i < steps.length ? steps[i] : 1.02) * 10000) / 10000;
   const win = r.won ? Math.floor(st.mbet * mult) : 0;
   $("mvres").textContent = (a === b && win === r.win) ? "Совпало. Мины честно стояли там." : "Не совпало. Пиши в поддержку. Не поможем.";
 }
@@ -688,7 +731,7 @@ function creset() {
   st.clive = false;
   cancelAnimationFrame(st.craf);
   clearInterval(st.cpoll);
-  cnum(1, "");
+  cnum(0, "");
   $("ccash").disabled = true;
   $("cstart").disabled = false;
   $("cres").hidden = true;
@@ -720,7 +763,7 @@ async function cstart() {
     st.crate = r.rate;
     st.ccap = r.cap;
     $("ccash").disabled = false;
-    $("cmsg").textContent = "Раунд идёт. Жми Забрать, пока не поздно.";
+    $("cmsg").textContent = "Раунд идёт с нуля. Жми Забрать, пока не поздно.";
     shift(r.bet, 0);
     cloop();
     st.cpoll = setInterval(cpoll, 900);
@@ -736,7 +779,7 @@ async function cstart() {
 function cloop() {
   if (!st.clive) return;
   const t = (Date.now() + st.coff - st.ct0) / 1000;
-  const m = Math.min(st.ccap, 1 + st.crate * t);
+  const m = Math.min(st.ccap, st.crate * t);
   cnum(m, "up");
   st.craf = requestAnimationFrame(cloop);
 }
@@ -778,8 +821,7 @@ function cfin(r) {
   if (r.won && r.mult === 1) $("cmsg").textContent = "Возврат ставки. Ровно 1x.";
   else if (r.won) $("cmsg").textContent = "Забрал на " + r.mult + "x. Краш был на " + crash + "x.";
   else $("cmsg").textContent = "Краш на " + crash + "x. Сид раскрыт.";
-  if (r.won) shift(r.bet || 0, r.win);
-  else shift(r.bet || 0, 0);
+  shift(r.bet || 0, r.win || 0);
   localStorage.removeItem("mrcrash");
 }
 
@@ -867,8 +909,23 @@ async function kload() {
 function ktick() {
   if (!st.kev || !st.kev.event) return;
   const ev = st.kev.event;
-  if (ev.st === "done") { $("ktimer").textContent = "Закрыт"; return; }
-  const left = ev.ends - Date.now();
+  const now = Date.now();
+  if (ev.st === "done") {
+    $("kstart").textContent = "—";
+    $("ktimer").textContent = "Закрыт";
+    return;
+  }
+  if (now < (ev.starts || 0)) {
+    const left = Math.floor((ev.starts - now) / 1000);
+    const d = Math.floor(left / 86400);
+    const h = Math.floor((left % 86400) / 3600);
+    const m = Math.floor((left % 3600) / 60);
+    $("kstart").textContent = (d > 0 ? d + "д " : "") + h + "ч " + m + "м";
+    $("ktimer").textContent = "—";
+    return;
+  }
+  $("kstart").textContent = "Открыт";
+  const left = ev.ends - now;
   if (left <= 0) { $("ktimer").textContent = "Время вышло"; return; }
   const s = Math.floor(left / 1000);
   const d = Math.floor(s / 86400);
@@ -925,15 +982,16 @@ function krender() {
     row.appendChild(right);
     board.appendChild(row);
   });
-  const open = ev.st === "open" && Date.now() < ev.ends;
+  const now = Date.now();
+  const open = ev.st === "open" && now >= (ev.starts || 0) && now < ev.ends;
   $("kbetbtn").disabled = !open || !user;
   $("kbet").disabled = !open || !user;
   if (ev.st === "done") {
     $("kmsg").hidden = false;
-    $("kmsg").textContent = ev.winner ? "Ивент закрыт. Подарок забрал " + ev.winner.nick + ". Банк " + fmt(ev.paid) + " коинов выплачен инициатору." : "Ивент закрыт. Ставок не было.";
-  } else if (ev.st === "pending") {
+    $("kmsg").textContent = ev.winner ? "Ивент закрыт. Подарок забрал " + ev.winner.nick + ". Банк " + fmt(ev.paid) + " коинов ушёл " + (ev.bankto || "инициатору") + "." : "Ивент закрыт. Ставок не было.";
+  } else if (now < (ev.starts || 0)) {
     $("kmsg").hidden = false;
-    $("kmsg").textContent = "Банк ждёт выплаты. Инициатору нужно снова войти, потом админ повторит.";
+    $("kmsg").textContent = "Ивент ещё не открыт. Ставки начнутся после старта.";
   } else if (!open) {
     $("kmsg").hidden = false;
     $("kmsg").textContent = "Приём ставок закрыт. Ждём завершения.";
@@ -943,7 +1001,8 @@ function krender() {
     $("kaprize").value = ev.prize || "";
     $("kadesc").value = ev.desc || "";
     $("kaphoto").value = ev.photo || "";
-    $("kfinish").disabled = ev.st === "done" || Date.now() < ev.ends;
+    $("kabank").value = ev.bankto || "";
+    $("kfinish").disabled = ev.st === "done" || now < ev.ends;
   }
   ktick();
 }
@@ -970,15 +1029,22 @@ async function kbet() {
   }
 }
 
+function tolocal(ms) {
+  const d = new Date(ms);
+  const p = n => String(n).padStart(2, "0");
+  return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) + "T" + p(d.getHours()) + ":" + p(d.getMinutes());
+}
+
 async function ksave() {
   const ends = new Date($("kaends").value).getTime();
+  const starts = $("kastarts").value ? new Date($("kastarts").value).getTime() : Date.now();
   if (!Number.isFinite(ends)) {
     toast("Укажи дедлайн", true);
     return;
   }
   $("ksave").disabled = true;
   try {
-    await api("/api/krunk/event", "POST", { action: "save", title: $("katitle").value, prize: $("kaprize").value, desc: $("kadesc").value, ends, photo: $("kaphoto").value });
+    await api("/api/krunk/event", "POST", { action: "save", title: $("katitle").value, prize: $("kaprize").value, desc: $("kadesc").value, starts, ends, photo: $("kaphoto").value, bankto: $("kabank").value, pay: "bot" });
     toast("Ивент сохранён");
     await kload();
   } catch (e) { toast(e.message, true); }
@@ -996,11 +1062,11 @@ async function kpic() {
 }
 
 async function kfinish() {
-  if (!window.confirm("Завершить ивент и выплатить банк инициатору?")) return;
+  if (!window.confirm("Завершить ивент и выбрать победителя?")) return;
   $("kfinish").disabled = true;
   try {
     const r = await api("/api/krunk/finish", "POST", {});
-    toast(r.queued ? "Ивент закрыт. Банк встал в очередь выплаты инициатору." : (r.winner ? "Подарок забрал " + r.winner.nick + ". Банк " + fmt(r.paid) + " коинов ушёл инициатору." : "Ивент закрыт. Ставок не было."));
+    toast(r.winner ? "Подарок забрал " + r.winner.nick + ". Банк " + fmt(r.paid) + " коинов ушёл " + (r.bankto || "инициатору") + "." : "Ивент закрыт. Ставок не было.");
     await kload();
   } catch (e) {
     toast(e.message, true);
@@ -1101,7 +1167,9 @@ function bindall() {
   $("setbtn").addEventListener("click", () => openm("setm"));
   $("polbtn").addEventListener("click", () => openm("policym"));
   $("pbtn").addEventListener("click", () => { openm("profilem"); wrefresh(); });
+  $("invbtn").addEventListener("click", () => { openm("invm"); invload(); });
   $("pclose").addEventListener("click", () => closem("profilem"));
+  $("invclose").addEventListener("click", () => closem("invm"));
   $("prefresh").addEventListener("click", wrefresh);
   $("pout").addEventListener("click", dout);
   $("wclose").addEventListener("click", () => closem("walletm"));
@@ -1139,6 +1207,18 @@ function bindall() {
       $(id).value = v === "max" ? String(st.me ? st.me.maxbet : 100) : v;
     });
   });
+  $("anim").addEventListener("input", () => {
+    const p = prefsload();
+    p.a = Number($("anim").value);
+    localStorage.setItem("mranim", String(p.a));
+    prefsapply(p);
+  });
+  $("zoom").addEventListener("input", () => {
+    const p = prefsload();
+    p.z = Number($("zoom").value);
+    localStorage.setItem("mrzoom", String(p.z));
+    prefsapply(p);
+  });
   $("sdeal").addEventListener("click", deal);
   $("sagain").addEventListener("click", sreset);
   $("sverify").addEventListener("click", sver);
@@ -1168,13 +1248,14 @@ function init() {
     }
   }, 12000);
   paint();
+  prefsapply(prefsload());
   morphgo();
   if (authchk()) return;
   slopset(localStorage.getItem("mrslop") === "1");
   bindall();
   sgrid(false);
   mgrid(false);
-  cnum(1, "");
+  cnum(0, "");
   if (st.kpage) {
     showtab("krunk");
   } else {

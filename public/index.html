@@ -33,6 +33,7 @@
   <div class="hspace"></div>
   <button id="balchip" class="chip" type="button" title="Кошелёк"><b id="bal">0</b></button>
   <button id="walbtn" class="ibtn" type="button" title="Кошелёк" aria-label="Кошелёк"><span data-ico="wallet"></span></button>
+  <button id="invbtn" class="ibtn" type="button" title="Инвентарь" aria-label="Инвентарь" hidden><span data-ico="gift"></span></button>
   <button id="setbtn" class="ibtn" type="button" title="Настройки" aria-label="Настройки"><span data-ico="gear"></span></button>
   <button id="pbtn" class="ibtn" type="button" title="Профиль" aria-label="Профиль" hidden><span data-ico="user"></span></button>
   <button id="loginbtn" class="btn sm" type="button">Войти</button>
@@ -93,7 +94,7 @@
         <span class="pico bad"><span data-ico="bomb"></span></span>
         <div class="ptitle">
           <h2>Убийственное количество</h2>
-          <div class="deco"><span class="dt">4 мины на старте. После каждого безопасного клика плюс одна мина. Максимум 6 кликов.</span><span class="ds"><span data-ico="star"></span><span data-ico="circ"></span><span data-ico="hex"></span><span data-ico="star"></span></span></div>
+          <div class="deco"><span class="dt">4 мины на старте. После каждого безопасного клика плюс одна мина. Кликай, пока есть безопасные клетки.</span><span class="ds"><span data-ico="star"></span><span data-ico="circ"></span><span data-ico="hex"></span><span data-ico="star"></span></span></div>
         </div>
       </div>
       <div class="controls">
@@ -113,7 +114,7 @@
       </div>
       <div class="stats">
         <div class="stat"><span>Множитель</span><b id="mmult">1.00x</b></div>
-        <div class="stat"><span>Клики</span><b id="mstep">0/6</b></div>
+        <div class="stat"><span>Клики</span><b id="mstep">0</b></div>
         <div class="stat"><span>Мины</span><b id="mmines">4</b></div>
       </div>
       <div id="mmsg" class="msg">Начни раунд. Первый безопасный клик даёт 1.33x.</div>
@@ -140,11 +141,11 @@
         <span class="pico warn"><span data-ico="chart"></span></span>
         <div class="ptitle">
           <h2>Упади, обанкроться, выйди</h2>
-          <div class="deco"><span class="dt">Множитель растёт. Жми Забрать, пока не поздно. Точка краша закоммичена заранее.</span><span class="ds"><span data-ico="hex"></span><span data-ico="star"></span><span data-ico="circ"></span><span data-ico="hex"></span></span></div>
+          <div class="deco"><span class="dt">Множитель растёт с нуля. Жми Забрать, пока не поздно. Точка краша закоммичена заранее.</span><span class="ds"><span data-ico="hex"></span><span data-ico="star"></span><span data-ico="circ"></span><span data-ico="hex"></span></span></div>
         </div>
       </div>
       <div class="crashbox">
-        <div id="cnum" class="bignum">1.00x</div>
+        <div id="cnum" class="bignum">0.00x</div>
         <div id="cmsg" class="msg">Поставь ставку и стартуй.</div>
       </div>
       <div class="controls">
@@ -184,7 +185,7 @@
         <span class="pico"><span data-ico="gift"></span></span>
         <div class="ptitle">
           <h2>Krunk: сломай койны</h2>
-          <div class="deco"><span class="dt">Кто больше поставит — забирает подарок. Банк коинов уходит тому, кто выставил подарок. Ставки не возвращаются.</span><span class="ds"><span data-ico="star"></span><span data-ico="hex"></span><span data-ico="circ"></span><span data-ico="star"></span></span></div>
+          <div class="deco"><span class="dt">Кто больше поставил — того чаще выбирает рандом. Банк уходит тому, кому назначил ивент. Ставки не возвращаются.</span><span class="ds"><span data-ico="star"></span><span data-ico="hex"></span><span data-ico="circ"></span><span data-ico="star"></span></span></div>
         </div>
       </div>
       <div id="kevent">
@@ -195,6 +196,7 @@
           <div class="prize"><span data-ico="gift"></span><span id="kprize"></span></div>
           <img id="kphoto" class="kphoto" alt="Подарок" hidden>
           <div class="stats">
+            <div class="stat"><span>До старта</span><b id="kstart">—</b></div>
             <div class="stat"><span>До конца</span><b id="ktimer">—</b></div>
             <div class="stat"><span>Банк</span><b id="kpot">0</b></div>
             <div class="stat"><span>Твоя ставка</span><b id="kmy">0</b></div>
@@ -220,8 +222,10 @@
         <div class="field"><label for="katitle">Название</label><input id="katitle" class="input" type="text" maxlength="80"></div>
         <div class="field"><label for="kaprize">Подарок</label><input id="kaprize" class="input" type="text" maxlength="200"></div>
         <div class="field"><label for="kadesc">Описание</label><textarea id="kadesc" class="input textarea" maxlength="400"></textarea></div>
+        <div class="field"><label for="kastarts">Старт</label><input id="kastarts" class="input" type="datetime-local"></div>
         <div class="field"><label for="kaends">Дедлайн</label><input id="kaends" class="input" type="datetime-local"></div>
-        <div class="field"><label for="kaphoto">Фото подарка (ссылка, админ добавит позже)</label><input id="kaphoto" class="input" type="url" maxlength="500"></div>
+        <div class="field"><label for="kaphoto">Фото подарка (ссылка или путь)</label><input id="kaphoto" class="input" type="text" maxlength="500"></div>
+        <div class="field"><label for="kabank">Кому уходит банк</label><input id="kabank" class="input" type="text" maxlength="60"></div>
         <div class="krow">
           <button id="ksave" class="btn fill" type="button">Сохранить ивент</button>
           <button id="kpicbtn" class="btn" type="button">Обновить фото</button>
@@ -267,16 +271,39 @@
     </div>
   </div>
 </div>
+<div id="invm" class="veil" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-label="Инвентарь">
+    <div class="shead"><h2>Инвентарь Krunk</h2><button id="invclose" class="ibtn" type="button" aria-label="Закрыть"><span data-ico="x"></span></button></div>
+    <div id="invlist" class="invlist"></div>
+    <p id="invnote" class="hint">Продать можно будет позже. Админ напишет, когда будет готов.</p>
+  </div>
+</div>
 <div id="setm" class="veil" hidden>
   <div class="sheet" role="dialog" aria-modal="true" aria-label="Настройки">
     <div class="shead"><h2>Настройки</h2><button id="setclose" class="ibtn" type="button" aria-label="Закрыть"><span data-ico="x"></span></button></div>
     <div class="setrow">
       <div class="settext">
         <b>Материал слоп</b>
-        <p class="msg">Подписи и разделители превращаются в кружки, звёзды, многоугольники и волны, поверхности становятся каплями. Цифры, ставки, кнопки и названия игр не трогаем.</p>
+        <p class="msg">Подписи и разделители превращаются в кружки, звёзды, многоугольники и волны, поверхности становятся каплями.</p>
       </div>
       <button id="slopt" class="switch" type="button" aria-pressed="false" aria-label="Материал слоп"><span class="knob"></span></button>
     </div>
+    <div class="setrow">
+      <div class="settext">
+        <b>Анимации</b>
+        <p class="msg">Ноль — всё мгновенно, сто — полностью пружинные.</p>
+      </div>
+      <b id="animv" class="setval">100%</b>
+    </div>
+    <input id="anim" class="slider" type="range" min="0" max="100" step="5" value="100" aria-label="Анимации">
+    <div class="setrow">
+      <div class="settext">
+        <b>Масштаб интерфейса</b>
+        <p class="msg">Размер всего интерфейса от 90 до 115 процентов.</p>
+      </div>
+      <b id="zoomv" class="setval">100%</b>
+    </div>
+    <input id="zoom" class="slider" type="range" min="90" max="115" step="1" value="100" aria-label="Масштаб интерфейса">
     <p class="hint">Движение уважает prefers-reduced-motion системы.</p>
   </div>
 </div>
@@ -287,13 +314,9 @@
       <h3>Кто это сделал</h3>
       <p>Margy Rush — фанатский рофл-проект. Его не создавал Нарезанный, и он никак не связан с ним официально. При разработке использовался ИИ.</p>
       <h3>Деньги</h3>
-      <p>Здесь нет реальных денег и нет внутреннего баланса казино. Ставки списываются напрямую с твоих Margy Coins через Margy ID, выигрыши платятся напрямую туда же. Резерв приложения владелец пополняет вручную.</p>
-      <h3>Данные</h3>
-      <p>Сессия хранится в HttpOnly-cookie с шифрованием и подписью. Токены Margy ID живут на сервере, в браузер не отдаются и в логи не пишутся. В localStorage лежит только настройка темы и ids незавершённых раундов. Аналитики и трекеров нет.</p>
+      <p>Здесь нет реальных денег и нет внутреннего баланса казино. Ставки списываются напрямую с твоих Margy Coins, выигрыши платятся напрямую туда же.</p>
       <h3>Честность</h3>
       <p>Генерация только на сервере, commit-reveal: хеш сида показывается до хода, сид раскрывается после. Твой сид влияет на исход, ставка на исход не влияет. Проверка кнопкой «Проверить» в каждой игре.</p>
-      <h3>Хранение</h3>
-      <p>Состояние раундов в Vercel KV через Upstash. Без хранилища данные живут в памяти функции и сбрасываются при холодном старте.</p>
       <h3>Поддержка</h3>
       <p>Её нет. Только Нарезанному поможем. Тебе — нет.</p>
     </div>

@@ -18,6 +18,7 @@ const cfg = {
   krmin: 5,
   krcap: 500,
   steps: [1.33, 1.2, 1.1, 1.08, 1.05, 1.03],
+  tailstep: 1.02,
   rate: 0.12,
   cap: 3.6
 };
@@ -366,7 +367,7 @@ function cpoint(u, v) {
 }
 
 function cmult(r) {
-  return Math.min(cfg.cap, 1 + cfg.rate * (Date.now() - r.t0) / 1000);
+  return Math.min(cfg.cap, cfg.rate * (Date.now() - r.t0) / 1000);
 }
 
 function cdone(r) {
@@ -381,6 +382,39 @@ function totals(bets) {
     if (b.t < map[b.uid].first) map[b.uid].first = b.t;
   }
   return Object.values(map).sort((a, b) => b.total - a.total || a.first - b.first);
+}
+
+function demonEvent() {
+  const seed = rnd(24);
+  const starts = Date.parse("2026-12-31T21:00:00Z");
+  return {
+    id: "demon",
+    title: "Подарок Демона",
+    prize: "Демон",
+    desc: "Откроется 1 января 2027 в 0:00 МСК. Победителя выбирают ставки плюс рандом: шанс пропорционален сумме ставок. Все монеты идут через официального бота, Krunk не имеет доступа к монетам. Банк уходит @vexikoff. Подарок появится в инвентаре Krunk, продать можно будет позже. Админ напишет, когда будет готов.",
+    photo: "/krunk/demon.png",
+    starts,
+    ends: starts + 7 * 86400000,
+    st: "open",
+    by: "system",
+    pay: "bot",
+    bankto: "@vexikoff",
+    seed,
+    commit: hash(seed),
+    t: Date.now()
+  };
+}
+
+function drawwinner(board, seed) {
+  const sum = board.reduce((a, x) => a + x.total, 0);
+  if (sum <= 0) return board[0];
+  const r = uni(seed + ":draw") * sum;
+  let acc = 0;
+  for (const x of board) {
+    acc += x.total;
+    if (r < acc) return x;
+  }
+  return board[board.length - 1];
 }
 
 async function hme(req, res) {
@@ -505,6 +539,13 @@ async function hbudget(req, res) {
   return json(res, 200, { ok: true, reserve: rv.v, est: rv.est, jackpot: jack(rv.v), ...lim });
 }
 
+async function hinv(req, res) {
+  const s = sess(req);
+  if (!s) return json(res, 401, { ok: false, error: "Сначала войди" });
+  const items = await jget("inv:" + s.uid) || [];
+  return json(res, 200, { ok: true, items, sellnote: "Продать можно будет позже. Админ напишет, когда будет готов." });
+}
+
 async function hslots(req, res) {
   if (req.method !== "POST") return json(res, 405, { ok: false, error: "Только POST" });
   const s = sess(req);
@@ -583,7 +624,7 @@ async function hmstart(req, res) {
     let r = await jget("r:mines:" + round);
     if (!r) return json(res, 400, { ok: false, error: "Раунд не найден или истёк" });
     if (r.uid !== s.uid) return json(res, 403, { ok: false, error: "Это не твой раунд" });
-    if (r.st === "live") return json(res, 200, { ok: true, round, commit: r.commit, bet: r.bet, step: r.step, mult: r.mult, mines: r.mines.length, steps: cfg.steps });
+    if (r.st === "live") return json(res, 200, { ok: true, round, commit: r.commit, bet: r.bet, step: r.step, mult: r.mult, mines: r.mines.length, steps: cfg.steps, tailstep: cfg.tailstep });
     if (r.st !== "new") return json(res, 400, { ok: false, error: "Раунд уже завершён" });
     if (Date.now() - r.t > 120000) return json(res, 400, { ok: false, error: "Раунд истёк. Начни заново." });
     const live = await jget("live:mines:" + s.uid);
@@ -615,7 +656,7 @@ async function hmstart(req, res) {
       r.step = 0;
       r.mult = 1;
       await jset("r:mines:" + round, r, 1800);
-      return json(res, 200, { ok: true, round, commit: r.commit, bet, step: 0, mult: 1, mines: 4, steps: cfg.steps });
+      return json(res, 200, { ok: true, round, commit: r.commit, bet, step: 0, mult: 1, mines: 4, steps: cfg.steps, tailstep: cfg.tailstep });
     } finally {
       await unlock(s.uid);
     }
@@ -679,12 +720,13 @@ async function hmclick(req, res) {
       cur.revealed.push(cell);
       cur.clicks.push(cell);
       cur.step += 1;
-      cur.mult = Math.round(cur.mult * cfg.steps[cur.step - 1] * 10000) / 10000;
-      if (cur.step < 6) {
-        const cands = [];
-        for (let i = 0; i < 16; i++) {
-          if (!cur.revealed.includes(i) && !cur.mines.includes(i)) cands.push(i);
-        }
+      const stepmult = cur.step <= cfg.steps.length ? cfg.steps[cur.step - 1] : cfg.tailstep;
+      cur.mult = Math.round(cur.mult * stepmult * 10000) / 10000;
+      const cands = [];
+      for (let i = 0; i < 16; i++) {
+        if (!cur.revealed.includes(i) && !cur.mines.includes(i)) cands.push(i);
+      }
+      if (cands.length > 0) {
         cands.sort((a, b2) => {
           const ha = hash(cur.seed + ":" + cur.client + ":a:" + cur.step + ":" + a);
           const hb = hash(cur.seed + ":" + cur.client + ":a:" + cur.step + ":" + b2);
@@ -692,14 +734,18 @@ async function hmclick(req, res) {
         });
         cur.mines.push(cands[0]);
       }
-      if (cur.step === 6) {
+      const left = [];
+      for (let i = 0; i < 16; i++) {
+        if (!cur.revealed.includes(i) && !cur.mines.includes(i)) left.push(i);
+      }
+      if (left.length === 0) {
         const win = Math.floor(cur.bet * cur.mult);
         await grant(s.uid, s.tok, win, "Margy Rush: мины пройдены");
         cur.st = "won";
         cur.res = { win, mult: cur.mult, bet: cur.bet, layout: cur.mines, clicks: cur.clicks, seed: cur.seed, client: cur.client };
         await jset("r:mines:" + round, cur, 1800);
         await kv("DEL", "live:mines:" + s.uid);
-        return json(res, 200, { ok: true, safe: true, ...mdone(cur) });
+        return json(res, 200, { ok: true, safe: true, auto: true, ...mdone(cur) });
       }
       await jset("r:mines:" + round, cur, 1800);
       return json(res, 200, { ok: true, safe: true, ...mview(cur) });
@@ -851,37 +897,51 @@ async function hkevent(req, res) {
       return json(res, 200, { ok: true });
     }
     if (!s || !isadmin(s.uid)) return json(res, 403, { ok: false, error: "Только инициатор или админ" });
-    const ev = await jget("kr:event");
+    let ev = await jget("kr:event");
+    if (!ev) {
+      ev = demonEvent();
+      await jset("kr:event", ev);
+      await jset("kr:bets", []);
+    }
     if (b.action === "photo") {
-      if (!ev) return json(res, 400, { ok: false, error: "Сначала создай ивент" });
       const photo = String(b.photo || "").trim();
-      if (photo && !/^https?:\/\/\S{1,500}$/.test(photo)) return json(res, 400, { ok: false, error: "Фото: нужна ссылка http(s)" });
+      if (photo && !/^https?:\/\/\S{1,500}$/.test(photo) && !photo.startsWith("/")) return json(res, 400, { ok: false, error: "Фото: нужна ссылка http(s) или путь сайта" });
       ev.photo = photo || null;
       await jset("kr:event", ev);
       return json(res, 200, { ok: true, event: ev });
     }
     if (b.action === "save") {
       const bets = await jget("kr:bets") || [];
-      if (ev && ev.st !== "done" && bets.length > 0) return json(res, 400, { ok: false, error: "Сначала заверши текущий ивент" });
+      if (ev.st !== "done" && bets.length > 0) return json(res, 400, { ok: false, error: "Сначала заверши текущий ивент" });
       const title = String(b.title || "").trim().slice(0, 80);
       const prize = String(b.prize || "").trim().slice(0, 200);
       const desc = String(b.desc || "").trim().slice(0, 400);
+      const starts = Number(b.starts);
       const ends = Number(b.ends);
       const photo = String(b.photo || "").trim();
+      const pay = b.pay === "coins" ? "coins" : "bot";
       if (!title || !prize) return json(res, 400, { ok: false, error: "Нужны название и подарок" });
-      if (!Number.isInteger(ends) || ends < Date.now() + 60000 || ends > Date.now() + 30 * 86400000) return json(res, 400, { ok: false, error: "Дедлайн: от минуты до 30 дней вперёд" });
-      if (photo && !/^https?:\/\/\S{1,500}$/.test(photo)) return json(res, 400, { ok: false, error: "Фото: нужна ссылка http(s)" });
+      if (!Number.isInteger(ends) || ends < Date.now() + 60000 || ends > Date.now() + 60 * 86400000) return json(res, 400, { ok: false, error: "Дедлайн: от минуты до 60 дней вперёд" });
+      if (Number.isInteger(starts) && starts >= ends) return json(res, 400, { ok: false, error: "Старт должен быть раньше дедлайна" });
       if (ev) await jset("kr:prev", { event: ev, bets });
-      const next = { id: rnd(6), title, prize, desc, photo: photo || null, ends, st: "open", by: s.uid, t: Date.now() };
+      const seed = rnd(24);
+      const next = { id: rnd(6), title, prize, desc, photo: photo || null, starts: Number.isInteger(starts) ? starts : Date.now(), ends, st: "open", by: s.uid, pay, bankto: b.bankto ? String(b.bankto).slice(0, 60) : "", seed, commit: hash(seed), t: Date.now() };
       await jset("kr:event", next);
       await jset("kr:bets", []);
-      const ttl = Math.ceil((ends - Date.now()) / 1000) + 7 * 86400;
-      await jset("kt:" + s.uid, { t: seal({ tok: s.tok }) }, ttl);
+      if (pay === "coins") {
+        const ttl = Math.ceil((ends - Date.now()) / 1000) + 7 * 86400;
+        await jset("kt:" + s.uid, { t: seal({ tok: s.tok }) }, ttl);
+      }
       return json(res, 200, { ok: true, event: next });
     }
     return json(res, 400, { ok: false, error: "Неизвестное действие" });
   }
-  const ev = await jget("kr:event");
+  let ev = await jget("kr:event");
+  if (!ev) {
+    ev = demonEvent();
+    await jset("kr:event", ev);
+    await jset("kr:bets", []);
+  }
   const bets = await jget("kr:bets") || [];
   const board = totals(bets);
   const pot = bets.reduce((a, b) => a + b.amount, 0);
@@ -910,6 +970,7 @@ async function hkbet(req, res) {
   if (!Number.isInteger(amount) || amount < cfg.krmin) return json(res, 400, { ok: false, error: "Минимальная ставка: " + cfg.krmin });
   const ev = await jget("kr:event");
   if (!ev || ev.st !== "open") return json(res, 400, { ok: false, error: "Ивент не идёт" });
+  if (Date.now() < (ev.starts || 0)) return json(res, 400, { ok: false, error: "Ивент ещё не открыт. Жди старт." });
   if (Date.now() >= ev.ends) return json(res, 400, { ok: false, error: "Приём ставок закрыт" });
   if (s.uid === ev.by || isadmin(s.uid)) return json(res, 403, { ok: false, error: "Инициатор и админы не ставят" });
   const bets = await jget("kr:bets") || [];
@@ -922,8 +983,10 @@ async function hkbet(req, res) {
       const cur = await jget("kr:bets") || [];
       const mycur = cur.filter(x => x.uid === s.uid).reduce((a, x) => a + x.amount, 0);
       if (mycur + amount > cfg.krcap) return { ok: false, error: "Лимит на участника: " + cfg.krcap + " коинов" };
-      const sp = await spend(s.tok, amount, "Margy Rush Krunk: ставка");
-      if (!sp.ok) return { ok: false, error: "Margy ID отклонил списание. Проверь баланс коинов." };
+      if (ev.pay !== "bot") {
+        const sp = await spend(s.tok, amount, "Margy Rush Krunk: ставка");
+        if (!sp.ok) return { ok: false, error: "Margy ID отклонил списание. Проверь баланс коинов." };
+      }
       cur.push({ uid: s.uid, nick: s.nick, amount, t: Date.now() });
       await jset("kr:bets", cur);
       const pot = cur.reduce((a, x) => a + x.amount, 0);
@@ -949,47 +1012,48 @@ async function hkfinish(req, res) {
   const ev = await jget("kr:event");
   if (!ev) return json(res, 400, { ok: false, error: "Ивента нет" });
   if (s.uid !== ev.by && !isadmin(s.uid)) return json(res, 403, { ok: false, error: "Только инициатор или админ" });
-  if (ev.st === "done") return json(res, 200, { ok: true, winner: ev.winner || null, paid: ev.paid || 0 });
+  if (ev.st === "done") return json(res, 200, { ok: true, winner: ev.winner || null, paid: ev.paid || 0, bankto: ev.bankto || "" });
   if (Date.now() < ev.ends) return json(res, 400, { ok: false, error: "Ивент ещё идёт" });
   if (!await lock("kr")) return json(res, 429, { ok: false, error: "Подожди" });
   try {
     const cur = await jget("kr:event");
-    if (cur.st === "done") return json(res, 200, { ok: true, winner: cur.winner || null, paid: cur.paid || 0 });
+    if (cur.st === "done") return json(res, 200, { ok: true, winner: cur.winner || null, paid: cur.paid || 0, bankto: cur.bankto || "" });
     const bets = await jget("kr:bets") || [];
     if (bets.length === 0) {
       cur.st = "done";
       cur.winner = null;
       cur.paid = 0;
+      cur.seedopen = cur.seed;
       await jset("kr:event", cur);
-      return json(res, 200, { ok: true, winner: null, paid: 0 });
+      return json(res, 200, { ok: true, winner: null, paid: 0, seedopen: cur.seed });
     }
-    const map = {};
-    for (const x of bets) {
-      if (!map[x.uid]) map[x.uid] = { uid: x.uid, nick: x.nick, total: 0, first: x.t };
-      map[x.uid].total += x.amount;
-      if (x.t < map[x.uid].first) map[x.uid].first = x.t;
-    }
-    const board = Object.values(map).sort((a, b) => b.total - a.total || a.first - b.first);
-    const win = board[0];
+    const board = totals(bets);
+    const win = cur.pay === "bot" ? drawwinner(board, cur.seed) : board[0];
     const pot = bets.reduce((a, x) => a + x.amount, 0);
     let queued = false;
-    const kt = await jget("kt:" + cur.by);
-    const tok = kt && kt.t ? (open(kt.t) || {}).tok : null;
-    if (!tok) {
-      await pushq(cur.by, pot);
-      queued = true;
-    } else {
-      const g = await margy("/api/oauth/coins/grant", tok, { method: "POST", body: { amount: pot, note: "Margy Rush Krunk: банк ивента" } });
-      if (!g.ok) {
+    if (cur.pay !== "bot") {
+      const kt = await jget("kt:" + cur.by);
+      const tok = kt && kt.t ? (open(kt.t) || {}).tok : null;
+      if (!tok) {
         await pushq(cur.by, pot);
         queued = true;
+      } else {
+        const g = await margy("/api/oauth/coins/grant", tok, { method: "POST", body: { amount: pot, note: "Margy Rush Krunk: банк ивента" } });
+        if (!g.ok) {
+          await pushq(cur.by, pot);
+          queued = true;
+        }
       }
     }
+    const inv = await jget("inv:" + win.uid) || [];
+    inv.push({ item: cur.prize, event: cur.id, t: Date.now() });
+    await jset("inv:" + win.uid, inv);
     cur.st = "done";
     cur.winner = { nick: win.nick, total: win.total };
     cur.paid = pot;
+    cur.seedopen = cur.seed;
     await jset("kr:event", cur);
-    return json(res, 200, { ok: true, winner: cur.winner, paid: pot, queued });
+    return json(res, 200, { ok: true, winner: cur.winner, paid: pot, queued, bankto: cur.bankto || "", seedopen: cur.seed, commit: cur.commit });
   } finally {
     await unlock("kr");
   }
@@ -1005,6 +1069,7 @@ export default async function handler(req, res) {
     if (p === "auth/callback") return await hcall(req, res);
     if (p === "coins/balance") return await hbal(req, res);
     if (p === "app/budget") return await hbudget(req, res);
+    if (p === "inv") return await hinv(req, res);
     if (p === "games/slots") return await hslots(req, res);
     if (p === "games/mines/start") return await hmstart(req, res);
     if (p === "games/mines/click") return await hmclick(req, res);
