@@ -6,7 +6,7 @@ const st = {
   mround: null, mcommit: null, mclient: null, mbet: 10, mlive: false, mrev: [], mstep: 0, mmult: 1, mmines: 4, mlast: null,
   cround: null, ccommit: null, cclient: null, cbet: 10, clive: false, ct0: 0, coff: 0, crate: 0.12, ccap: 3.6, craf: 0, cpoll: 0, clast: null,
   kev: null,
-  depkey: null, withkey: null, kkey: null
+  kkey: null
 };
 
 const icons = {
@@ -277,11 +277,21 @@ function cpoint(u, v) {
   return Math.round((2.41 + 1.19 * v) * 100) / 100;
 }
 
-function setbal(v) {
-  if (st.me) st.me.bal = v;
-  $("bal").textContent = fmt(v);
-  $("wbal").textContent = fmt(v);
-  $("pbal").textContent = fmt(v);
+function renderbal() {
+  const m = st.me;
+  if (!m) return;
+  const v = m.bal == null ? "—" : fmt(m.bal);
+  $("bal").textContent = m.bal == null ? "0" : fmt(m.bal);
+  $("wbal").textContent = v;
+  $("pmargy").textContent = v;
+  const q = m.queued || 0;
+  $("wqrow").hidden = q <= 0;
+  $("wqueue").textContent = fmt(q);
+}
+
+function shift(bet, win) {
+  if (st.me && st.me.bal != null) st.me.bal = st.me.bal - (bet || 0) + (win || 0);
+  renderbal();
 }
 
 function betvalid(bet) {
@@ -290,8 +300,8 @@ function betvalid(bet) {
     toast("Ставка от " + st.me.minbet + " до " + st.me.maxbet, true);
     return false;
   }
-  if (bet > st.me.bal) {
-    toast("Не хватает коинов. Внеси депозит.", true);
+  if (st.me.bal != null && bet > st.me.bal) {
+    toast("Не хватает Margy Coins на аккаунте", true);
     return false;
   }
   return true;
@@ -307,19 +317,14 @@ function needuser() {
 function wrender() {
   const m = st.me;
   if (!m) return;
-  $("wbal").textContent = fmt(m.bal);
-  $("pbal").textContent = fmt(m.bal);
-  const mb = m.user ? (m.margy == null ? "Нет данных" : fmt(m.margy)) : "—";
-  $("wmargy").textContent = mb;
-  $("pmargy").textContent = mb;
-  $("wlim").textContent = "Депозит от " + m.mincash + " до " + m.maxdep + " за раз. Вывод от " + m.mincash + ". Ставки от " + m.minbet + " до " + m.maxbet + ".";
+  $("wlim").textContent = "Ставки от " + m.minbet + " до " + m.maxbet + ". Коины списываются и платятся напрямую с аккаунта Margy ID, без переноса в казино.";
   $("wlogin").hidden = Boolean(m.user);
+  renderbal();
 }
 
 function renderme() {
   const m = st.me;
   if (!m) return;
-  $("bal").textContent = fmt(m.bal);
   $("loginbtn").hidden = Boolean(m.user);
   $("pbtn").hidden = !m.user;
   if (m.user) {
@@ -329,7 +334,6 @@ function renderme() {
   $("sbet").max = String(m.maxbet);
   $("mbet").max = String(m.maxbet);
   $("cbet").max = String(m.maxbet);
-  $("wdep").max = String(m.maxdep || 100000);
   wrender();
 }
 
@@ -346,12 +350,10 @@ async function wrefresh() {
     const b = await api("/api/app/budget");
     st.me.maxbet = b.maxbet;
     st.me.minbet = b.minbet;
-    st.me.mincash = b.mincash;
-    st.me.maxdep = b.maxdep;
     if (st.me.user) {
       const c = await api("/api/coins/balance");
       st.me.bal = c.bal;
-      st.me.margy = c.margy;
+      st.me.queued = c.queued || 0;
     }
     renderme();
   } catch (e) { toast(e.message, true); }
@@ -399,7 +401,7 @@ async function deal() {
     $("sclient").textContent = st.sclient;
     $("svres").textContent = "";
     $("sres").hidden = true;
-    $("smsg").textContent = "Выбери карточку. Ставка " + bet + " спишется при выборе.";
+    $("smsg").textContent = "Выбери карточку. Ставка " + bet + " спишется с Margy ID при выборе.";
     sgrid(true);
     localStorage.setItem("mrslots", JSON.stringify({ round: st.sround, commit: st.scommit, client: st.sclient, bet }));
   } catch (e) {
@@ -443,7 +445,7 @@ async function sreveal(r) {
   $("srwin").textContent = (r.win > 0 ? "+" + fmt(r.win) : "0") + " коинов";
   $("sres").hidden = false;
   $("smsg").textContent = "Раунд закрыт. Сид раскрыт.";
-  setbal(r.bal);
+  shift(r.bet, r.win);
   $("sdeal").disabled = false;
   localStorage.removeItem("mrslots");
 }
@@ -526,7 +528,7 @@ async function mstart() {
     mstats();
     $("mcash").disabled = false;
     $("mmsg").textContent = "Все клетки закрыты. Первый безопасный клик даёт 1.33x.";
-    setbal(r.bal);
+    shift(r.bet, 0);
     localStorage.setItem("mrmines", JSON.stringify({ round: st.mround, commit: st.mcommit, client: st.mclient, bet }));
   } catch (e) {
     if (e.data && e.data.round) mresume(e.data.round);
@@ -551,7 +553,6 @@ async function mclick(i) {
     cells[i].disabled = true;
     mstats();
     $("mmsg").textContent = "Безопасно. Множитель " + r.mult.toFixed(2) + "x. Дальше мин больше.";
-    setbal(r.bal);
   } catch (e) { toast(e.message, true); }
 }
 
@@ -585,7 +586,7 @@ function mfin(r) {
   st.mstep = r.step || st.mstep;
   st.mmines = r.mines || st.mmines;
   mstats();
-  setbal(r.bal);
+  if (r.won) shift(0, r.win);
   localStorage.removeItem("mrmines");
 }
 
@@ -631,7 +632,6 @@ async function mresume(round) {
     $("mres").hidden = true;
     $("mseed").textContent = "—";
     $("mmsg").textContent = "Раунд продолжается. Забирай или рискуй.";
-    setbal(r.bal);
     localStorage.setItem("mrmines", JSON.stringify({ round: st.mround, commit: st.mcommit, client: st.mclient, bet: st.mbet }));
   } catch (e) { mreset(); }
 }
@@ -712,7 +712,6 @@ async function cstart() {
     $("cclient").textContent = st.cclient;
     $("cvres").textContent = "";
     $("cres").hidden = true;
-    setbal(r.bal);
     localStorage.setItem("mrcrash", JSON.stringify({ round: st.cround, commit: st.ccommit, client: st.cclient, bet }));
     if (r.over) { cfin(r); return; }
     st.clive = true;
@@ -722,6 +721,7 @@ async function cstart() {
     st.ccap = r.cap;
     $("ccash").disabled = false;
     $("cmsg").textContent = "Раунд идёт. Жми Забрать, пока не поздно.";
+    shift(r.bet, 0);
     cloop();
     st.cpoll = setInterval(cpoll, 900);
   } catch (e) {
@@ -778,7 +778,8 @@ function cfin(r) {
   if (r.won && r.mult === 1) $("cmsg").textContent = "Возврат ставки. Ровно 1x.";
   else if (r.won) $("cmsg").textContent = "Забрал на " + r.mult + "x. Краш был на " + crash + "x.";
   else $("cmsg").textContent = "Краш на " + crash + "x. Сид раскрыт.";
-  setbal(r.bal);
+  if (r.won) shift(r.bet || 0, r.win);
+  else shift(r.bet || 0, 0);
   localStorage.removeItem("mrcrash");
 }
 
@@ -825,58 +826,6 @@ async function cver() {
   $("cvres").textContent = p === r.crash ? "Совпало. Краш был предрешён честно." : "Не совпало. Пиши в поддержку. Не поможем.";
 }
 
-async function wdep() {
-  if (!needuser()) return;
-  const amount = parseInt($("wdep").value, 10);
-  if (!Number.isInteger(amount) || amount < st.me.mincash) {
-    toast("Минимальный депозит: " + st.me.mincash, true);
-    return;
-  }
-  if (amount > st.me.maxdep) {
-    toast("За раз можно внести не больше " + fmt(st.me.maxdep) + " коинов: это 75% банка казино.", true);
-    return;
-  }
-  if (!st.depkey) st.depkey = hex(8);
-  $("wdepbtn").disabled = true;
-  try {
-    const r = await api("/api/coins/spend", "POST", { amount, idem: st.depkey });
-    st.depkey = null;
-    st.me.bal = r.bal;
-    if (r.margy != null) st.me.margy = r.margy;
-    setbal(r.bal);
-    wrender();
-    toast("Внесено " + fmt(amount) + " коинов");
-    wrefresh();
-  } catch (e) { toast(e.message, true); }
-  finally { $("wdepbtn").disabled = false; }
-}
-
-async function wwith() {
-  if (!needuser()) return;
-  const amount = parseInt($("wwith").value, 10);
-  if (!Number.isInteger(amount) || amount < st.me.mincash) {
-    toast("Минимальный вывод: " + st.me.mincash, true);
-    return;
-  }
-  if (amount > st.me.bal) {
-    toast("Не хватает коинов на балансе казино", true);
-    return;
-  }
-  if (!st.withkey) st.withkey = hex(8);
-  $("wwithbtn").disabled = true;
-  try {
-    const r = await api("/api/coins/grant", "POST", { amount, idem: st.withkey });
-    st.withkey = null;
-    st.me.bal = r.bal;
-    if (r.margy != null) st.me.margy = r.margy;
-    setbal(r.bal);
-    wrender();
-    toast("Выведено " + fmt(amount) + " коинов");
-    wrefresh();
-  } catch (e) { toast(e.message, true); }
-  finally { $("wwithbtn").disabled = false; }
-}
-
 async function dout() {
   try {
     await api("/api/me", "POST", { action: "logout" });
@@ -885,7 +834,7 @@ async function dout() {
     creset();
     closem("profilem");
     await refresh();
-    toast("Вышел. Коины казино остались на сервере.");
+    toast("Вышел.");
   } catch (e) { toast(e.message, true); }
 }
 
@@ -1010,9 +959,10 @@ async function kbet() {
   if (!st.kkey) st.kkey = hex(8);
   $("kbetbtn").disabled = true;
   try {
-    await api("/api/krunk/bet", "POST", { amount, idem: st.kkey });
+    const r = await api("/api/krunk/bet", "POST", { amount, idem: st.kkey });
     st.kkey = null;
     toast("Ставка принята: " + fmt(amount));
+    shift(r.bet || amount, 0);
     await kload();
   } catch (e) {
     toast(e.message, true);
@@ -1050,7 +1000,7 @@ async function kfinish() {
   $("kfinish").disabled = true;
   try {
     const r = await api("/api/krunk/finish", "POST", {});
-    toast(r.winner ? "Подарок забрал " + r.winner.nick + ". Банк " + fmt(r.paid) + " коинов ушёл инициатору." : "Ивент закрыт. Ставок не было.");
+    toast(r.queued ? "Ивент закрыт. Банк встал в очередь выплаты инициатору." : (r.winner ? "Подарок забрал " + r.winner.nick + ". Банк " + fmt(r.paid) + " коинов ушёл инициатору." : "Ивент закрыт. Ставок не было."));
     await kload();
   } catch (e) {
     toast(e.message, true);
@@ -1111,7 +1061,7 @@ async function resume() {
         $("sclient").textContent = o.client;
         $("sbet").value = String(o.bet);
         sgrid(true);
-        $("smsg").textContent = "Выбери карточку. Ставка " + o.bet + " спишется при выборе.";
+        $("smsg").textContent = "Выбери карточку. Ставка " + o.bet + " спишется с Margy ID при выборе.";
         $("sdeal").disabled = true;
       } else {
         localStorage.removeItem("mrslots");
@@ -1198,8 +1148,6 @@ function bindall() {
   $("cstart").addEventListener("click", cstart);
   $("ccash").addEventListener("click", ccash);
   $("cverify").addEventListener("click", cver);
-  $("wdepbtn").addEventListener("click", wdep);
-  $("wwithbtn").addEventListener("click", wwith);
   $("wrefresh").addEventListener("click", wrefresh);
   $("slopt").addEventListener("click", () => slopset(document.body.dataset.slop !== "1"));
   $("kbetbtn").addEventListener("click", kbet);

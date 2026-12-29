@@ -15,7 +15,6 @@ const cfg = {
   dom: "https://rush.vexikoff.xyz",
   minbet: 5,
   maxbet: 100,
-  mincash: 50,
   krmin: 5,
   krcap: 500,
   steps: [1.33, 1.2, 1.1, 1.08, 1.05, 1.03],
@@ -238,13 +237,39 @@ function picknum(data, keys) {
   return seen(data, 0);
 }
 
-async function getbal(uid) {
-  const v = await jget("b:" + uid);
-  return v && typeof v.n === "number" ? v.n : 0;
+async function pushq(uid, amount) {
+  const q = await jget("pq:" + uid) || { n: 0 };
+  q.n += amount;
+  await jset("pq:" + uid, q);
 }
 
-async function setbal(uid, n) {
-  await jset("b:" + uid, { n });
+async function flushq(uid, tok) {
+  if (!tok) return 0;
+  const q = await jget("pq:" + uid);
+  if (!q || !q.n) return 0;
+  const r = await margy("/api/oauth/coins/grant", tok, { method: "POST", body: { amount: q.n, note: "Margy Rush: отложенная выплата" } });
+  if (r.ok) {
+    await kv("DEL", "pq:" + uid);
+    return 0;
+  }
+  return q.n;
+}
+
+async function spend(tok, amount, note) {
+  return margy("/api/oauth/coins/spend", tok, { method: "POST", body: { amount, note } });
+}
+
+async function grant(uid, tok, amount, note) {
+  if (amount <= 0) return { ok: true };
+  const r = await margy("/api/oauth/coins/grant", tok, { method: "POST", body: { amount, note } });
+  if (!r.ok) await pushq(uid, amount);
+  return r;
+}
+
+async function mybal(tok) {
+  const r = await margy("/api/oauth/coins/balance", tok);
+  if (r.ok && r.data) return picknum(r.data, ["balance", "coins", "amount"]);
+  return null;
 }
 
 async function reserve(tok) {
@@ -261,16 +286,12 @@ async function reserve(tok) {
     }
   }
   if (c) return { v: c.v, est: true };
-  const d = await jget("reserve");
-  if (d && typeof d.n === "number") return { v: d.n, est: !cfg.sec };
-  await jset("reserve", { n: 750 });
   return { v: 750, est: true };
 }
 
 function limits(resv) {
   const max = Math.max(cfg.minbet, Math.min(cfg.maxbet, Math.floor(resv / 3.6)));
-  const maxdep = Math.max(cfg.mincash, Math.floor(resv * 0.75));
-  return { minbet: cfg.minbet, maxbet: max, mincash: cfg.mincash, maxdep };
+  return { minbet: cfg.minbet, maxbet: max };
 }
 
 function jack(resv) {
@@ -328,12 +349,12 @@ function table(u) {
   return 2.5;
 }
 
-function mview(r, bal) {
-  return { ok: true, over: false, st: r.st, step: r.step, mult: r.mult, mines: r.mines.length, revealed: r.revealed, bet: r.bet, commit: r.commit, client: r.client, bal };
+function mview(r) {
+  return { ok: true, over: false, st: r.st, step: r.step, mult: r.mult, mines: r.mines.length, revealed: r.revealed, bet: r.bet, commit: r.commit, client: r.client };
 }
 
-function mdone(r, bal) {
-  return { ok: true, over: true, won: r.st === "won", ...r.res, commit: r.commit, step: r.step, mines: r.mines.length, revealed: r.revealed, bal };
+function mdone(r) {
+  return { ok: true, over: true, won: r.st === "won", ...r.res, commit: r.commit, step: r.step, mines: r.mines.length, revealed: r.revealed };
 }
 
 function cpoint(u, v) {
@@ -348,8 +369,8 @@ function cmult(r) {
   return Math.min(cfg.cap, 1 + cfg.rate * (Date.now() - r.t0) / 1000);
 }
 
-function cdone(r, bal) {
-  return { ok: true, over: true, ...r.res, commit: r.commit, bal };
+function cdone(r) {
+  return { ok: true, over: true, ...r.res, commit: r.commit };
 }
 
 function totals(bets) {
@@ -374,13 +395,14 @@ async function hme(req, res) {
     return json(res, 400, { ok: false, error: "Неизвестное действие" });
   }
   const kr = krsess(req);
-  let bal = 0;
-  let mbal = null;
+  let bal = null;
+  let queued = 0;
   if (s) {
-    bal = await getbal(s.uid);
-    if (s.tok) {
-      const r = await margy("/api/oauth/coins/balance", s.tok);
-      if (r.ok && r.data) mbal = picknum(r.data, ["balance", "coins", "amount"]);
+    queued = await flushq(s.uid, s.tok);
+    bal = await mybal(s.tok);
+    if (bal == null) {
+      const q = await jget("pq:" + s.uid);
+      queued = q ? q.n : 0;
     }
   }
   const rv = await reserve(s ? s.tok : null);
@@ -389,7 +411,7 @@ async function hme(req, res) {
     ok: true,
     user: s ? { id: s.uid, nick: s.nick } : null,
     bal,
-    margy: mbal,
+    queued,
     ...lim,
     oauth,
     kroauth,
@@ -457,7 +479,6 @@ async function hcall(req, res) {
       return go(res, "/krunk");
     }
     setcookie(res, "sess", seal(payload), life / 86400000, req.headers.host);
-    if (await jget("b:" + payload.uid) == null) await setbal(payload.uid, 0);
     const ev = await jget("kr:event");
     if (ev && ev.by === payload.uid && (ev.st === "open" || ev.st === "pending")) {
       const ttl = Math.max(3600, Math.ceil((ev.ends - Date.now()) / 1000) + 7 * 86400);
@@ -472,67 +493,9 @@ async function hcall(req, res) {
 async function hbal(req, res) {
   const s = sess(req);
   if (!s) return json(res, 401, { ok: false, error: "Сначала войди" });
-  const bal = await getbal(s.uid);
-  let mbal = null;
-  if (s.tok) {
-    const r = await margy("/api/oauth/coins/balance", s.tok);
-    if (r.ok && r.data) mbal = picknum(r.data, ["balance", "coins", "amount"]);
-  }
-  return json(res, 200, { ok: true, bal, margy: mbal });
-}
-
-async function hspend(req, res) {
-  if (req.method !== "POST") return json(res, 405, { ok: false, error: "Только POST" });
-  const s = sess(req);
-  if (!s) return json(res, 401, { ok: false, error: "Сначала войди" });
-  const b = await body(req);
-  const amount = Number(b.amount);
-  if (!Number.isInteger(amount) || amount < cfg.mincash) return json(res, 400, { ok: false, error: "Минимальный депозит: " + cfg.mincash });
-  const rv = await reserve(s.tok);
-  const lim = limits(rv.v);
-  if (amount > lim.maxdep) return json(res, 400, { ok: false, error: "За раз можно внести не больше " + lim.maxdep + " коинов: это 75% банка казино, больше казино не потянет." });
-  if (amount > 100000) return json(res, 400, { ok: false, error: "Слишком много за раз" });
-  if (!await lock(s.uid)) return json(res, 429, { ok: false, error: "Подожди, прошлая операция ещё идёт" });
-  try {
-    const out = await idem(s.uid, String(b.idem || "").slice(0, 64), async () => {
-      const bal = await getbal(s.uid);
-      const r = await margy("/api/oauth/coins/spend", s.tok, { method: "POST", body: { amount, note: "Margy Rush: депозит" } });
-      if (!r.ok) return { ok: false, error: "Margy ID отклонил списание. Проверь баланс и права приложения." };
-      await setbal(s.uid, bal + amount);
-      const mbal = r.data ? picknum(r.data, ["balance", "coins", "amount"]) : null;
-      return { ok: true, bal: bal + amount, margy: mbal };
-    });
-    return json(res, out.ok ? 200 : 400, out);
-  } finally {
-    await unlock(s.uid);
-  }
-}
-
-async function hgrant(req, res) {
-  if (req.method !== "POST") return json(res, 405, { ok: false, error: "Только POST" });
-  const s = sess(req);
-  if (!s) return json(res, 401, { ok: false, error: "Сначала войди" });
-  const b = await body(req);
-  const amount = Number(b.amount);
-  if (!Number.isInteger(amount) || amount < cfg.mincash) return json(res, 400, { ok: false, error: "Минимальный вывод: " + cfg.mincash });
-  if (!await lock(s.uid)) return json(res, 429, { ok: false, error: "Подожди, прошлая операция ещё идёт" });
-  try {
-    const out = await idem(s.uid, String(b.idem || "").slice(0, 64), async () => {
-      const bal = await getbal(s.uid);
-      if (bal < amount) return { ok: false, error: "Не хватает коинов на балансе казино" };
-      await setbal(s.uid, bal - amount);
-      const r = await margy("/api/oauth/coins/grant", s.tok, { method: "POST", body: { amount, note: "Margy Rush: вывод" } });
-      if (!r.ok) {
-        await setbal(s.uid, bal);
-        return { ok: false, error: "Margy ID отклонил выплату. Коины возвращены на баланс казино." };
-      }
-      const mbal = r.data ? picknum(r.data, ["balance", "coins", "amount"]) : null;
-      return { ok: true, bal: bal - amount, margy: mbal };
-    });
-    return json(res, out.ok ? 200 : 400, out);
-  } finally {
-    await unlock(s.uid);
-  }
+  const queued = await flushq(s.uid, s.tok);
+  const bal = await mybal(s.tok);
+  return json(res, 200, { ok: true, bal, queued });
 }
 
 async function hbudget(req, res) {
@@ -562,10 +525,7 @@ async function hslots(req, res) {
     const r = await jget("r:slots:" + round);
     if (!r) return json(res, 400, { ok: false, error: "Раунд не найден или истёк. Раздай заново." });
     if (r.uid !== s.uid) return json(res, 403, { ok: false, error: "Это не твой раунд" });
-    if (r.st === "done") {
-      const bal = await getbal(s.uid);
-      return json(res, 200, { ok: true, ...r.res, commit: r.commit, bal });
-    }
+    if (r.st === "done") return json(res, 200, { ok: true, ...r.res, commit: r.commit });
     if (r.st !== "open") return json(res, 400, { ok: false, error: "Раунд уже закрыт" });
     if (Date.now() - r.t > 120000) return json(res, 400, { ok: false, error: "Раунд истёк. Раздай заново." });
     const live = await jget("live:slots:" + s.uid);
@@ -580,18 +540,17 @@ async function hslots(req, res) {
     if (!betok(bet, lim)) return json(res, 400, { ok: false, error: "Ставка от " + lim.minbet + " до " + lim.maxbet });
     if (!await lock(s.uid)) return json(res, 429, { ok: false, error: "Подожди, прошлая операция ещё идёт" });
     try {
-      const bal = await getbal(s.uid);
-      if (bal < bet) return json(res, 400, { ok: false, error: "Не хватает коинов. Внеси депозит." });
+      const sp = await spend(s.tok, bet, "Margy Rush: ставка слоты");
+      if (!sp.ok) return json(res, 400, { ok: false, error: "Margy ID отклонил списание. Проверь баланс коинов." });
       const u = uni(r.seed + ":" + client + ":" + pick);
       const mult = table(u);
       const win = Math.floor(bet * mult);
-      const nb = bal - bet + win;
-      await setbal(s.uid, nb);
+      await grant(s.uid, s.tok, win, "Margy Rush: выигрыш слоты");
       r.st = "done";
       r.res = { bet, pick, client, mult, win, seed: r.seed };
       await jset("r:slots:" + round, r, 600);
       await kv("DEL", "live:slots:" + s.uid);
-      return json(res, 200, { ok: true, mult, win, seed: r.seed, commit: r.commit, client, pick, bal: nb, bet });
+      return json(res, 200, { ok: true, mult, win, bet, seed: r.seed, commit: r.commit, client, pick });
     } finally {
       await unlock(s.uid);
     }
@@ -624,10 +583,7 @@ async function hmstart(req, res) {
     let r = await jget("r:mines:" + round);
     if (!r) return json(res, 400, { ok: false, error: "Раунд не найден или истёк" });
     if (r.uid !== s.uid) return json(res, 403, { ok: false, error: "Это не твой раунд" });
-    if (r.st === "live") {
-      const bal = await getbal(s.uid);
-      return json(res, 200, { ok: true, round, commit: r.commit, bet: r.bet, step: r.step, mult: r.mult, mines: r.mines.length, steps: cfg.steps, bal });
-    }
+    if (r.st === "live") return json(res, 200, { ok: true, round, commit: r.commit, bet: r.bet, step: r.step, mult: r.mult, mines: r.mines.length, steps: cfg.steps });
     if (r.st !== "new") return json(res, 400, { ok: false, error: "Раунд уже завершён" });
     if (Date.now() - r.t > 120000) return json(res, 400, { ok: false, error: "Раунд истёк. Начни заново." });
     const live = await jget("live:mines:" + s.uid);
@@ -642,8 +598,8 @@ async function hmstart(req, res) {
     try {
       r = await jget("r:mines:" + round);
       if (!r || r.st !== "new") return json(res, 400, { ok: false, error: "Раунд уже начат или закрыт" });
-      const bal = await getbal(s.uid);
-      if (bal < bet) return json(res, 400, { ok: false, error: "Не хватает коинов. Внеси депозит." });
+      const sp = await spend(s.tok, bet, "Margy Rush: ставка мины");
+      if (!sp.ok) return json(res, 400, { ok: false, error: "Margy ID отклонил списание. Проверь баланс коинов." });
       const cells = Array.from({ length: 16 }, (_, i) => i);
       cells.sort((a, b2) => {
         const ha = hash(r.seed + ":" + client + ":o:" + a);
@@ -658,9 +614,8 @@ async function hmstart(req, res) {
       r.clicks = [];
       r.step = 0;
       r.mult = 1;
-      await setbal(s.uid, bal - bet);
       await jset("r:mines:" + round, r, 1800);
-      return json(res, 200, { ok: true, round, commit: r.commit, bet, step: 0, mult: 1, mines: 4, steps: cfg.steps, bal: bal - bet });
+      return json(res, 200, { ok: true, round, commit: r.commit, bet, step: 0, mult: 1, mines: 4, steps: cfg.steps });
     } finally {
       await unlock(s.uid);
     }
@@ -678,50 +633,48 @@ async function hmclick(req, res) {
   const r = await jget("r:mines:" + round);
   if (!r) return json(res, 400, { ok: false, error: "Раунд не найден или истёк" });
   if (r.uid !== s.uid) return json(res, 403, { ok: false, error: "Это не твой раунд" });
-  const bal = await getbal(s.uid);
   if (b.action === "state") {
-    if (r.st === "won" || r.st === "bust") return json(res, 200, mdone(r, bal));
-    if (r.st === "live") return json(res, 200, mview(r, bal));
-    return json(res, 200, { ok: true, over: false, st: "new", bal });
+    if (r.st === "won" || r.st === "bust") return json(res, 200, mdone(r));
+    if (r.st === "live") return json(res, 200, mview(r));
+    return json(res, 200, { ok: true, over: false, st: "new" });
   }
   if (b.action === "cash") {
-    if (r.st === "won" || r.st === "bust") return json(res, 200, mdone(r, bal));
+    if (r.st === "won" || r.st === "bust") return json(res, 200, mdone(r));
     if (r.st !== "live") return json(res, 400, { ok: false, error: "Раунд ещё не начат" });
     if (!await lock(s.uid)) return json(res, 429, { ok: false, error: "Подожди, прошлая операция ещё идёт" });
     try {
       const cur = await jget("r:mines:" + round);
-      if (cur.st === "won" || cur.st === "bust") return json(res, 200, mdone(cur, await getbal(s.uid)));
-      const cb = await getbal(s.uid);
+      if (cur.st === "won" || cur.st === "bust") return json(res, 200, mdone(cur));
       const win = cur.step === 0 ? cur.bet : Math.floor(cur.bet * cur.mult);
       const mult = cur.step === 0 ? 1 : cur.mult;
-      await setbal(s.uid, cb + win);
+      await grant(s.uid, s.tok, win, "Margy Rush: кэш аут мины");
       cur.st = "won";
-      cur.res = { win, mult, layout: cur.mines, clicks: cur.clicks, seed: cur.seed, client: cur.client };
+      cur.res = { win, mult, bet: cur.bet, layout: cur.mines, clicks: cur.clicks, seed: cur.seed, client: cur.client };
       await jset("r:mines:" + round, cur, 1800);
       await kv("DEL", "live:mines:" + s.uid);
-      return json(res, 200, mdone(cur, cb + win));
+      return json(res, 200, mdone(cur));
     } finally {
       await unlock(s.uid);
     }
   }
   if (b.action === "click") {
-    if (r.st === "won" || r.st === "bust") return json(res, 200, mdone(r, bal));
+    if (r.st === "won" || r.st === "bust") return json(res, 200, mdone(r));
     if (r.st !== "live") return json(res, 400, { ok: false, error: "Раунд ещё не начат" });
     const cell = Number(b.cell);
     if (!Number.isInteger(cell) || cell < 0 || cell > 15) return json(res, 400, { ok: false, error: "Клетка от 0 до 15" });
-    if (r.revealed.includes(cell)) return json(res, 200, mview(r, bal));
+    if (r.revealed.includes(cell)) return json(res, 200, mview(r));
     if (!await cd(s.uid, "mclick", 120)) return json(res, 429, { ok: false, error: "Слишком быстро" });
     if (!await lock(s.uid)) return json(res, 429, { ok: false, error: "Подожди, прошлая операция ещё идёт" });
     try {
       const cur = await jget("r:mines:" + round);
-      if (cur.st !== "live") return json(res, 200, mdone(cur, await getbal(s.uid)));
-      if (cur.revealed.includes(cell)) return json(res, 200, mview(cur, await getbal(s.uid)));
+      if (cur.st !== "live") return json(res, 200, mdone(cur));
+      if (cur.revealed.includes(cell)) return json(res, 200, mview(cur));
       if (cur.mines.includes(cell)) {
         cur.st = "bust";
-        cur.res = { win: 0, mult: 0, layout: cur.mines, clicks: cur.clicks, seed: cur.seed, client: cur.client };
+        cur.res = { win: 0, mult: 0, bet: cur.bet, layout: cur.mines, clicks: cur.clicks, seed: cur.seed, client: cur.client };
         await jset("r:mines:" + round, cur, 1800);
         await kv("DEL", "live:mines:" + s.uid);
-        return json(res, 200, { ok: true, safe: false, ...mdone(cur, await getbal(s.uid)) });
+        return json(res, 200, { ok: true, safe: false, ...mdone(cur) });
       }
       cur.revealed.push(cell);
       cur.clicks.push(cell);
@@ -740,17 +693,16 @@ async function hmclick(req, res) {
         cur.mines.push(cands[0]);
       }
       if (cur.step === 6) {
-        const cb = await getbal(s.uid);
         const win = Math.floor(cur.bet * cur.mult);
-        await setbal(s.uid, cb + win);
+        await grant(s.uid, s.tok, win, "Margy Rush: мины пройдены");
         cur.st = "won";
-        cur.res = { win, mult: cur.mult, layout: cur.mines, clicks: cur.clicks, seed: cur.seed, client: cur.client };
+        cur.res = { win, mult: cur.mult, bet: cur.bet, layout: cur.mines, clicks: cur.clicks, seed: cur.seed, client: cur.client };
         await jset("r:mines:" + round, cur, 1800);
         await kv("DEL", "live:mines:" + s.uid);
-        return json(res, 200, { ok: true, safe: true, ...mdone(cur, cb + win) });
+        return json(res, 200, { ok: true, safe: true, ...mdone(cur) });
       }
       await jset("r:mines:" + round, cur, 1800);
-      return json(res, 200, { ok: true, safe: true, ...mview(cur, await getbal(s.uid)) });
+      return json(res, 200, { ok: true, safe: true, ...mview(cur) });
     } finally {
       await unlock(s.uid);
     }
@@ -770,7 +722,7 @@ async function hcrash(req, res) {
       if (lr && lr.st === "live") {
         if (cmult(lr) >= lr.crash) {
           lr.st = "lost";
-          lr.res = { win: 0, mult: lr.crash, crash: lr.crash, seed: lr.seed, client: lr.client, won: false };
+          lr.res = { win: 0, mult: lr.crash, crash: lr.crash, bet: lr.bet, seed: lr.seed, client: lr.client, won: false };
           await jset("r:crash:" + live.r, lr, 600);
           await kv("DEL", "live:crash:" + s.uid);
         } else {
@@ -792,11 +744,8 @@ async function hcrash(req, res) {
   if (!r) return json(res, 400, { ok: false, error: "Раунд не найден или истёк" });
   if (r.uid !== s.uid) return json(res, 403, { ok: false, error: "Это не твой раунд" });
   if (b.action === "start") {
-    if (r.st === "live") {
-      const bal = await getbal(s.uid);
-      return json(res, 200, { ok: true, round, commit: r.commit, t0: r.t0, now: Date.now(), rate: cfg.rate, cap: cfg.cap, over: false, bal, bet: r.bet, client: r.client });
-    }
-    if (r.st === "won" || r.st === "lost" || r.st === "refund") return json(res, 200, cdone(r, await getbal(s.uid)));
+    if (r.st === "live") return json(res, 200, { ok: true, round, commit: r.commit, t0: r.t0, now: Date.now(), rate: cfg.rate, cap: cfg.cap, over: false, bet: r.bet, client: r.client });
+    if (r.st === "won" || r.st === "lost" || r.st === "refund") return json(res, 200, cdone(r));
     if (Date.now() - r.t > 120000) return json(res, 400, { ok: false, error: "Раунд истёк. Начни заново." });
     const live = await jget("live:crash:" + s.uid);
     if (!live || live.r !== round) return json(res, 400, { ok: false, error: "Раунд устарел. Начни заново." });
@@ -810,8 +759,8 @@ async function hcrash(req, res) {
     try {
       const cur = await jget("r:crash:" + round);
       if (!cur || cur.st !== "new") return json(res, 400, { ok: false, error: "Раунд уже начат или закрыт" });
-      const bal = await getbal(s.uid);
-      if (bal < bet) return json(res, 400, { ok: false, error: "Не хватает коинов. Внеси депозит." });
+      const sp = await spend(s.tok, bet, "Margy Rush: ставка краш");
+      if (!sp.ok) return json(res, 400, { ok: false, error: "Margy ID отклонил списание. Проверь баланс коинов." });
       const u = uni(cur.seed + ":" + client + ":c");
       const v = uni(cur.seed + ":" + client + ":v");
       const crash = cpoint(u, v);
@@ -819,75 +768,73 @@ async function hcrash(req, res) {
       cur.client = client;
       cur.crash = crash;
       cur.t0 = Date.now();
-      await setbal(s.uid, bal - bet);
       if (crash < 1) {
         cur.st = "lost";
-        cur.res = { win: 0, mult: crash, crash, seed: cur.seed, client, won: false };
+        cur.res = { win: 0, mult: crash, crash, bet, seed: cur.seed, client, won: false };
         await jset("r:crash:" + round, cur, 600);
         await kv("DEL", "live:crash:" + s.uid);
-        return json(res, 200, { ok: true, over: true, won: false, win: 0, mult: crash, crash, seed: cur.seed, commit: cur.commit, client, bal: bal - bet, t0: cur.t0, now: Date.now(), rate: cfg.rate, cap: cfg.cap });
+        return json(res, 200, { ok: true, over: true, won: false, win: 0, mult: crash, crash, bet, seed: cur.seed, commit: cur.commit, client, t0: cur.t0, now: Date.now(), rate: cfg.rate, cap: cfg.cap });
       }
       if (crash === 1) {
         cur.st = "refund";
-        cur.res = { win: bet, mult: 1, crash: 1, seed: cur.seed, client, won: true };
-        await setbal(s.uid, bal);
+        cur.res = { win: bet, mult: 1, crash: 1, bet, seed: cur.seed, client, won: true };
+        await grant(s.uid, s.tok, bet, "Margy Rush: возврат краш 1x");
         await jset("r:crash:" + round, cur, 600);
         await kv("DEL", "live:crash:" + s.uid);
-        return json(res, 200, { ok: true, over: true, won: true, win: bet, mult: 1, crash: 1, seed: cur.seed, commit: cur.commit, client, bal, t0: cur.t0, now: Date.now(), rate: cfg.rate, cap: cfg.cap });
+        return json(res, 200, { ok: true, over: true, won: true, win: bet, mult: 1, crash: 1, bet, seed: cur.seed, commit: cur.commit, client, t0: cur.t0, now: Date.now(), rate: cfg.rate, cap: cfg.cap });
       }
       cur.st = "live";
       await jset("r:crash:" + round, cur, 600);
-      return json(res, 200, { ok: true, round, commit: cur.commit, t0: cur.t0, now: Date.now(), rate: cfg.rate, cap: cfg.cap, over: false, bal: bal - bet, bet, client });
+      return json(res, 200, { ok: true, round, commit: cur.commit, t0: cur.t0, now: Date.now(), rate: cfg.rate, cap: cfg.cap, over: false, bet, client });
     } finally {
       await unlock(s.uid);
     }
   }
   if (b.action === "cash") {
-    if (r.st === "won" || r.st === "lost" || r.st === "refund") return json(res, 200, cdone(r, await getbal(s.uid)));
+    if (r.st === "won" || r.st === "lost" || r.st === "refund") return json(res, 200, cdone(r));
     if (r.st !== "live") return json(res, 400, { ok: false, error: "Раунд ещё не начат" });
     if (!await lock(s.uid)) return json(res, 429, { ok: false, error: "Подожди, прошлая операция ещё идёт" });
     try {
       const cur = await jget("r:crash:" + round);
-      if (cur.st !== "live") return json(res, 200, cdone(cur, await getbal(s.uid)));
+      if (cur.st !== "live") return json(res, 200, cdone(cur));
       const m = Math.floor(cmult(cur) * 100) / 100;
-      const cb = await getbal(s.uid);
       if (m >= cur.crash) {
         cur.st = "lost";
-        cur.res = { win: 0, mult: cur.crash, crash: cur.crash, seed: cur.seed, client: cur.client, won: false };
+        cur.res = { win: 0, mult: cur.crash, crash: cur.crash, bet: cur.bet, seed: cur.seed, client: cur.client, won: false };
         await jset("r:crash:" + round, cur, 600);
         await kv("DEL", "live:crash:" + s.uid);
-        return json(res, 200, cdone(cur, cb));
+        return json(res, 200, cdone(cur));
       }
       const win = Math.floor(cur.bet * m);
+      await grant(s.uid, s.tok, win, "Margy Rush: кэш аут краш");
       cur.st = "won";
-      cur.res = { win, mult: m, crash: cur.crash, seed: cur.seed, client: cur.client, won: true };
-      await setbal(s.uid, cb + win);
+      cur.res = { win, mult: m, crash: cur.crash, bet: cur.bet, seed: cur.seed, client: cur.client, won: true };
       await jset("r:crash:" + round, cur, 600);
       await kv("DEL", "live:crash:" + s.uid);
-      return json(res, 200, cdone(cur, cb + win));
+      return json(res, 200, cdone(cur));
     } finally {
       await unlock(s.uid);
     }
   }
   if (b.action === "status") {
-    if (r.st === "won" || r.st === "lost" || r.st === "refund") return json(res, 200, cdone(r, await getbal(s.uid)));
-    if (r.st !== "live") return json(res, 200, { ok: true, over: false, st: "new", bal: await getbal(s.uid) });
+    if (r.st === "won" || r.st === "lost" || r.st === "refund") return json(res, 200, cdone(r));
+    if (r.st !== "live") return json(res, 200, { ok: true, over: false, st: "new" });
     const m = cmult(r);
     if (m >= r.crash) {
       if (!await lock(s.uid)) return json(res, 429, { ok: false, error: "Подожди" });
       try {
         const cur = await jget("r:crash:" + round);
-        if (cur.st !== "live") return json(res, 200, cdone(cur, await getbal(s.uid)));
+        if (cur.st !== "live") return json(res, 200, cdone(cur));
         cur.st = "lost";
-        cur.res = { win: 0, mult: cur.crash, crash: cur.crash, seed: cur.seed, client: cur.client, won: false };
+        cur.res = { win: 0, mult: cur.crash, crash: cur.crash, bet: cur.bet, seed: cur.seed, client: cur.client, won: false };
         await jset("r:crash:" + round, cur, 600);
         await kv("DEL", "live:crash:" + s.uid);
-        return json(res, 200, cdone(cur, await getbal(s.uid)));
+        return json(res, 200, cdone(cur));
       } finally {
         await unlock(s.uid);
       }
     }
-    return json(res, 200, { ok: true, over: false, mult: Math.floor(m * 100) / 100, t0: r.t0, rate: cfg.rate, cap: cfg.cap, commit: r.commit, client: r.client, bet: r.bet, bal: await getbal(s.uid) });
+    return json(res, 200, { ok: true, over: false, mult: Math.floor(m * 100) / 100, t0: r.t0, rate: cfg.rate, cap: cfg.cap, commit: r.commit, client: r.client, bet: r.bet });
   }
   return json(res, 400, { ok: false, error: "Неизвестное действие" });
 }
@@ -975,8 +922,8 @@ async function hkbet(req, res) {
       const cur = await jget("kr:bets") || [];
       const mycur = cur.filter(x => x.uid === s.uid).reduce((a, x) => a + x.amount, 0);
       if (mycur + amount > cfg.krcap) return { ok: false, error: "Лимит на участника: " + cfg.krcap + " коинов" };
-      const r = await margy("/api/oauth/coins/spend", s.tok, { method: "POST", body: { amount, note: "Margy Rush Krunk: ставка" } });
-      if (!r.ok) return { ok: false, error: "Margy ID отклонил списание. Проверь баланс." };
+      const sp = await spend(s.tok, amount, "Margy Rush Krunk: ставка");
+      if (!sp.ok) return { ok: false, error: "Margy ID отклонил списание. Проверь баланс коинов." };
       cur.push({ uid: s.uid, nick: s.nick, amount, t: Date.now() });
       await jset("kr:bets", cur);
       const pot = cur.reduce((a, x) => a + x.amount, 0);
@@ -987,7 +934,7 @@ async function hkbet(req, res) {
         if (x.t < map[x.uid].first) map[x.uid].first = x.t;
       }
       const board = Object.values(map).sort((a, b2) => b2.total - a.total || a.first - b2.first);
-      return { ok: true, pot, my: mycur + amount, leader: board[0] || null, board };
+      return { ok: true, pot, my: mycur + amount, bet: amount, leader: board[0] || null, board };
     });
     return json(res, out.ok ? 200 : 400, out);
   } finally {
@@ -1025,24 +972,24 @@ async function hkfinish(req, res) {
     const board = Object.values(map).sort((a, b) => b.total - a.total || a.first - b.first);
     const win = board[0];
     const pot = bets.reduce((a, x) => a + x.amount, 0);
+    let queued = false;
     const kt = await jget("kt:" + cur.by);
     const tok = kt && kt.t ? (open(kt.t) || {}).tok : null;
     if (!tok) {
-      cur.st = "pending";
-      await jset("kr:event", cur);
-      return json(res, 200, { ok: false, pending: true, error: "Банк не выплачен: токен инициатора истёк. Инициатору нужно снова войти через Margy ID, потом повтори выплату." });
-    }
-    const r = await margy("/api/oauth/coins/grant", tok, { method: "POST", body: { amount: pot, note: "Margy Rush Krunk: банк ивента" } });
-    if (!r.ok) {
-      cur.st = "pending";
-      await jset("kr:event", cur);
-      return json(res, 200, { ok: false, pending: true, error: "Выплата банка не прошла. Попробуй ещё раз позже." });
+      await pushq(cur.by, pot);
+      queued = true;
+    } else {
+      const g = await margy("/api/oauth/coins/grant", tok, { method: "POST", body: { amount: pot, note: "Margy Rush Krunk: банк ивента" } });
+      if (!g.ok) {
+        await pushq(cur.by, pot);
+        queued = true;
+      }
     }
     cur.st = "done";
     cur.winner = { nick: win.nick, total: win.total };
     cur.paid = pot;
     await jset("kr:event", cur);
-    return json(res, 200, { ok: true, winner: cur.winner, paid: pot });
+    return json(res, 200, { ok: true, winner: cur.winner, paid: pot, queued });
   } finally {
     await unlock("kr");
   }
@@ -1057,8 +1004,6 @@ export default async function handler(req, res) {
     if (p === "auth/login") return await hlogin(req, res);
     if (p === "auth/callback") return await hcall(req, res);
     if (p === "coins/balance") return await hbal(req, res);
-    if (p === "coins/spend") return await hspend(req, res);
-    if (p === "coins/grant") return await hgrant(req, res);
     if (p === "app/budget") return await hbudget(req, res);
     if (p === "games/slots") return await hslots(req, res);
     if (p === "games/mines/start") return await hmstart(req, res);

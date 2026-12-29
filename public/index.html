@@ -243,14 +243,10 @@
   <div class="sheet" role="dialog" aria-modal="true" aria-label="Кошелёк">
     <div class="shead"><h2>Кошелёк</h2><button id="wclose" class="ibtn" type="button" aria-label="Закрыть"><span data-ico="x"></span></button></div>
     <div class="wrows">
-      <div class="wrow"><span>В казино</span><b id="wbal">0</b></div>
-      <div class="wrow"><span>Margy ID</span><b id="wmargy">—</b></div>
+      <div class="wrow"><span>Margy Coins на аккаунте</span><b id="wbal">—</b></div>
+      <div class="wrow" id="wqrow" hidden><span>Ждёт выплаты</span><b id="wqueue">0</b></div>
     </div>
-    <div class="field"><label for="wdep">Депозит в казино</label><input id="wdep" class="input" type="number" min="50" step="1" value="50" inputmode="numeric"></div>
-    <button id="wdepbtn" class="btn fill block" type="button">Внести</button>
-    <div class="field"><label for="wwith">Вывод в Margy ID</label><input id="wwith" class="input" type="number" min="50" step="1" value="50" inputmode="numeric"></div>
-    <button id="wwithbtn" class="btn block" type="button">Вывести</button>
-    <div id="wlim" class="hint">Депозит и вывод от 50. Ставки от 5 до 100.</div>
+    <div id="wlim" class="hint">Ставки от 5 до 100. Коины списываются и платятся напрямую с аккаунта Margy ID, без переноса в казино.</div>
     <div class="krow">
       <button id="wlogin" class="btn" type="button" hidden>Войти через Margy ID</button>
       <button id="wrefresh" class="btn sm" type="button">Обновить</button>
@@ -263,8 +259,7 @@
     <div class="wrows">
       <div class="wrow"><span>Ник</span><b id="pnick">—</b></div>
       <div class="wrow"><span>Margy ID</span><b id="pid">—</b></div>
-      <div class="wrow"><span>Коины Margy ID</span><b id="pmargy">—</b></div>
-      <div class="wrow"><span>В казино</span><b id="pbal">0</b></div>
+      <div class="wrow"><span>Margy Coins</span><b id="pmargy">—</b></div>
     </div>
     <div class="krow">
       <button id="prefresh" class="btn sm" type="button">Обновить</button>
@@ -292,13 +287,13 @@
       <h3>Кто это сделал</h3>
       <p>Margy Rush — фанатский рофл-проект. Его не создавал Нарезанный, и он никак не связан с ним официально. При разработке использовался ИИ.</p>
       <h3>Деньги</h3>
-      <p>Здесь нет реальных денег. Только виртуальные Margy Coins из Margy ID. Выплаты округляются вниз, гарантий нет, казино рофляное.</p>
+      <p>Здесь нет реальных денег и нет внутреннего баланса казино. Ставки списываются напрямую с твоих Margy Coins через Margy ID, выигрыши платятся напрямую туда же. Резерв приложения владелец пополняет вручную.</p>
       <h3>Данные</h3>
       <p>Сессия хранится в HttpOnly-cookie с шифрованием и подписью. Токены Margy ID живут на сервере, в браузер не отдаются и в логи не пишутся. В localStorage лежит только настройка темы и ids незавершённых раундов. Аналитики и трекеров нет.</p>
       <h3>Честность</h3>
       <p>Генерация только на сервере, commit-reveal: хеш сида показывается до хода, сид раскрывается после. Твой сид влияет на исход, ставка на исход не влияет. Проверка кнопкой «Проверить» в каждой игре.</p>
       <h3>Хранение</h3>
-      <p>Состояние в Vercel KV через Upstash. Без хранилища данные живут в памяти функции и сбрасываются при холодном старте.</p>
+      <p>Состояние раундов в Vercel KV через Upstash. Без хранилища данные живут в памяти функции и сбрасываются при холодном старте.</p>
       <h3>Поддержка</h3>
       <p>Её нет. Только Нарезанному поможем. Тебе — нет.</p>
     </div>
