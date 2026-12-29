@@ -17,7 +17,6 @@ const icons = {
   wallet: '<svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10h18"/><circle cx="16" cy="14" r="1.5"/></svg>',
   x: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>',
   user: '<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>',
-  out: '<svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg>',
   check: '<svg viewBox="0 0 24 24"><path d="M4 12l5 5L20 6"/></svg>',
   star: '<svg viewBox="0 0 24 24"><path d="M12 2l2.9 6.3 6.9.8-5.1 4.7 1.4 6.8-6.1-3.5-6.1 3.5 1.4-6.8L2.2 9.1l6.9-.8z"/></svg>',
   circ: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/></svg>',
@@ -136,16 +135,6 @@ function mshape(kind, t) {
     const r = 30 * (1 + 0.1 * Math.cos(9 * t));
     return [r * c, r * s];
   }
-  if (kind === "pent") {
-    const seg = 2 * Math.PI / 5;
-    const u = ((t % seg) + seg) % seg;
-    const rp = 33 * Math.cos(Math.PI / 5) / Math.cos(u - Math.PI / 5);
-    const r = 0.74 * rp + 0.26 * 31;
-    return [r * c, r * s];
-  }
-  if (kind === "pill") {
-    return [37 * Math.sign(c) * Math.pow(Math.abs(c), 0.5), 22 * Math.sign(s) * Math.pow(Math.abs(s), 0.5)];
-  }
   if (kind === "sunny") {
     const r = 30 * (1 + 0.12 * Math.cos(8 * t));
     return [r * c, r * s];
@@ -157,7 +146,49 @@ function mshape(kind, t) {
   return [34 * c, 24 * s];
 }
 
+function subv(a, b) { return [a[0] - b[0], a[1] - b[1]]; }
+function nrmv(a) {
+  const l = Math.hypot(a[0], a[1]) || 1;
+  return [a[0] / l, a[1] / l];
+}
+
+function rpill() {
+  const w = 37;
+  const h = 20;
+  return "M " + (-w + h) + " " + (-h) + " H " + (w - h) + " A " + h + " " + h + " 0 0 1 " + (w - h) + " " + h + " H " + (-w + h) + " A " + h + " " + h + " 0 0 1 " + (-w + h) + " " + (-h) + " Z";
+}
+
+function rpent() {
+  const pts = [];
+  for (let i = 0; i < 5; i++) {
+    const a = -Math.PI / 2 + i * 2 * Math.PI / 5;
+    pts.push([33 * Math.cos(a), 33 * Math.sin(a)]);
+  }
+  const r = 11;
+  let d = "";
+  for (let i = 0; i < 5; i++) {
+    const p = pts[i];
+    const u1 = nrmv(subv(pts[(i + 4) % 5], p));
+    const u2 = nrmv(subv(pts[(i + 1) % 5], p));
+    const a = [p[0] + u1[0] * r, p[1] + u1[1] * r];
+    const b = [p[0] + u2[0] * r, p[1] + u2[1] * r];
+    d += (i ? " L " : "M ") + a[0].toFixed(2) + " " + a[1].toFixed(2) + " Q " + p[0].toFixed(2) + " " + p[1].toFixed(2) + " " + b[0].toFixed(2) + " " + b[1].toFixed(2);
+  }
+  return d + " Z";
+}
+
 function mpts(kind) {
+  if (kind === "pill" || kind === "pent") {
+    const t = $("mtmp");
+    t.setAttribute("d", kind === "pill" ? rpill() : rpent());
+    const L = t.getTotalLength();
+    const a = [];
+    for (let i = 0; i < 96; i++) {
+      const p = t.getPointAtLength(i / 96 * L);
+      a.push([p.x, p.y]);
+    }
+    return a;
+  }
   const a = [];
   for (let i = 0; i < 96; i++) a.push(mshape(kind, i / 96 * Math.PI * 2));
   return a;
@@ -250,6 +281,7 @@ function setbal(v) {
   if (st.me) st.me.bal = v;
   $("bal").textContent = fmt(v);
   $("wbal").textContent = fmt(v);
+  $("pbal").textContent = fmt(v);
 }
 
 function betvalid(bet) {
@@ -276,8 +308,11 @@ function wrender() {
   const m = st.me;
   if (!m) return;
   $("wbal").textContent = fmt(m.bal);
-  $("wmargy").textContent = m.user ? (m.margy == null ? "Нет данных" : fmt(m.margy)) : "—";
-  $("wlim").textContent = "Депозит и вывод от " + m.mincash + ". Ставки от " + m.minbet + " до " + m.maxbet + ".";
+  $("pbal").textContent = fmt(m.bal);
+  const mb = m.user ? (m.margy == null ? "Нет данных" : fmt(m.margy)) : "—";
+  $("wmargy").textContent = mb;
+  $("pmargy").textContent = mb;
+  $("wlim").textContent = "Депозит от " + m.mincash + " до " + m.maxdep + " за раз. Вывод от " + m.mincash + ". Ставки от " + m.minbet + " до " + m.maxbet + ".";
   $("wlogin").hidden = Boolean(m.user);
 }
 
@@ -286,11 +321,15 @@ function renderme() {
   if (!m) return;
   $("bal").textContent = fmt(m.bal);
   $("loginbtn").hidden = Boolean(m.user);
-  $("userbox").hidden = !m.user;
-  if (m.user) $("nick").textContent = m.user.nick;
+  $("pbtn").hidden = !m.user;
+  if (m.user) {
+    $("pnick").textContent = m.user.nick;
+    $("pid").textContent = m.user.id;
+  }
   $("sbet").max = String(m.maxbet);
   $("mbet").max = String(m.maxbet);
   $("cbet").max = String(m.maxbet);
+  $("wdep").max = String(m.maxdep || 100000);
   wrender();
 }
 
@@ -308,6 +347,7 @@ async function wrefresh() {
     st.me.maxbet = b.maxbet;
     st.me.minbet = b.minbet;
     st.me.mincash = b.mincash;
+    st.me.maxdep = b.maxdep;
     if (st.me.user) {
       const c = await api("/api/coins/balance");
       st.me.bal = c.bal;
@@ -792,6 +832,10 @@ async function wdep() {
     toast("Минимальный депозит: " + st.me.mincash, true);
     return;
   }
+  if (amount > st.me.maxdep) {
+    toast("За раз можно внести не больше " + fmt(st.me.maxdep) + " коинов: это 75% банка казино.", true);
+    return;
+  }
   if (!st.depkey) st.depkey = hex(8);
   $("wdepbtn").disabled = true;
   try {
@@ -831,6 +875,18 @@ async function wwith() {
     wrefresh();
   } catch (e) { toast(e.message, true); }
   finally { $("wwithbtn").disabled = false; }
+}
+
+async function dout() {
+  try {
+    await api("/api/me", "POST", { action: "logout" });
+    sreset();
+    mreset();
+    creset();
+    closem("profilem");
+    await refresh();
+    toast("Вышел. Коины казино остались на сервере.");
+  } catch (e) { toast(e.message, true); }
 }
 
 function slopset(on) {
@@ -1094,6 +1150,10 @@ function bindall() {
   $("walbtn").addEventListener("click", () => { openm("walletm"); wrefresh(); });
   $("setbtn").addEventListener("click", () => openm("setm"));
   $("polbtn").addEventListener("click", () => openm("policym"));
+  $("pbtn").addEventListener("click", () => { openm("profilem"); wrefresh(); });
+  $("pclose").addEventListener("click", () => closem("profilem"));
+  $("prefresh").addEventListener("click", wrefresh);
+  $("pout").addEventListener("click", dout);
   $("wclose").addEventListener("click", () => closem("walletm"));
   $("setclose").addEventListener("click", () => closem("setm"));
   $("polx").addEventListener("click", () => closem("policym"));
@@ -1107,16 +1167,6 @@ function bindall() {
   $("wlogin").addEventListener("click", () => { location.href = "/api/auth/login?app=main"; });
   $("klogin").addEventListener("click", () => { location.href = "/api/auth/login?app=main"; });
   $("kklogin").addEventListener("click", () => { location.href = "/api/auth/login?app=krunk"; });
-  $("outbtn").addEventListener("click", async () => {
-    try {
-      await api("/api/me", "POST", { action: "logout" });
-      sreset();
-      mreset();
-      creset();
-      await refresh();
-      toast("Вышел. Коины казино остались на сервере.");
-    } catch (e) { toast(e.message, true); }
-  });
   document.querySelectorAll("#nav .tab").forEach(el => {
     el.addEventListener("click", e => {
       const t = el.getAttribute("data-tab");

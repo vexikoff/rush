@@ -214,17 +214,28 @@ async function margy(path, tok, opts = {}) {
 }
 
 function picknum(data, keys) {
-  if (!data || typeof data !== "object") return null;
-  for (const k of keys) {
-    const v = data[k];
-    if (typeof v === "number" && Number.isFinite(v)) return v;
-    if (v && typeof v === "object") {
-      const n = picknum(v, ["amount", "balance", "coins", "budget", "value"]);
-      if (n != null) return n;
+  const seen = (o, d) => {
+    if (d > 4 || o == null) return null;
+    if (typeof o === "number") return Number.isFinite(o) ? o : null;
+    if (Array.isArray(o)) {
+      for (const x of o) {
+        const n = seen(x, d + 1);
+        if (n != null) return n;
+      }
+      return null;
     }
-  }
-  if (data.data && typeof data.data === "object") return picknum(data.data, keys);
-  return null;
+    if (typeof o === "object") {
+      for (const k of keys) {
+        if (typeof o[k] === "number" && Number.isFinite(o[k])) return o[k];
+      }
+      for (const k of Object.keys(o)) {
+        const n = seen(o[k], d + 1);
+        if (n != null) return n;
+      }
+    }
+    return null;
+  };
+  return seen(data, 0);
 }
 
 async function getbal(uid) {
@@ -257,8 +268,9 @@ async function reserve(tok) {
 }
 
 function limits(resv) {
-  const max = Math.max(cfg.minbet, Math.min(cfg.maxbet, Math.floor(resv * 0.1), Math.floor(resv / 3.6)));
-  return { minbet: cfg.minbet, maxbet: max, mincash: cfg.mincash };
+  const max = Math.max(cfg.minbet, Math.min(cfg.maxbet, Math.floor(resv / 3.6)));
+  const maxdep = Math.max(cfg.mincash, Math.floor(resv * 0.75));
+  return { minbet: cfg.minbet, maxbet: max, mincash: cfg.mincash, maxdep };
 }
 
 function jack(resv) {
@@ -476,6 +488,9 @@ async function hspend(req, res) {
   const b = await body(req);
   const amount = Number(b.amount);
   if (!Number.isInteger(amount) || amount < cfg.mincash) return json(res, 400, { ok: false, error: "Минимальный депозит: " + cfg.mincash });
+  const rv = await reserve(s.tok);
+  const lim = limits(rv.v);
+  if (amount > lim.maxdep) return json(res, 400, { ok: false, error: "За раз можно внести не больше " + lim.maxdep + " коинов: это 75% банка казино, больше казино не потянет." });
   if (amount > 100000) return json(res, 400, { ok: false, error: "Слишком много за раз" });
   if (!await lock(s.uid)) return json(res, 429, { ok: false, error: "Подожди, прошлая операция ещё идёт" });
   try {
