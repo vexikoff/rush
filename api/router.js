@@ -363,12 +363,12 @@ async function hme(req, res) {
   }
   const kr = krsess(req);
   let bal = 0;
-  let margy = null;
+  let mbal = null;
   if (s) {
     bal = await getbal(s.uid);
     if (s.tok) {
       const r = await margy("/api/oauth/coins/balance", s.tok);
-      if (r.ok && r.data) margy = picknum(r.data, ["balance", "coins", "amount"]);
+      if (r.ok && r.data) mbal = picknum(r.data, ["balance", "coins", "amount"]);
     }
   }
   const rv = await reserve(s ? s.tok : null);
@@ -377,7 +377,7 @@ async function hme(req, res) {
     ok: true,
     user: s ? { id: s.uid, nick: s.nick } : null,
     bal,
-    margy,
+    margy: mbal,
     ...lim,
     oauth,
     kroauth,
@@ -461,12 +461,12 @@ async function hbal(req, res) {
   const s = sess(req);
   if (!s) return json(res, 401, { ok: false, error: "Сначала войди" });
   const bal = await getbal(s.uid);
-  let margy = null;
+  let mbal = null;
   if (s.tok) {
     const r = await margy("/api/oauth/coins/balance", s.tok);
-    if (r.ok && r.data) margy = picknum(r.data, ["balance", "coins", "amount"]);
+    if (r.ok && r.data) mbal = picknum(r.data, ["balance", "coins", "amount"]);
   }
-  return json(res, 200, { ok: true, bal, margy });
+  return json(res, 200, { ok: true, bal, margy: mbal });
 }
 
 async function hspend(req, res) {
@@ -484,8 +484,8 @@ async function hspend(req, res) {
       const r = await margy("/api/oauth/coins/spend", s.tok, { method: "POST", body: { amount, note: "Margy Rush: депозит" } });
       if (!r.ok) return { ok: false, error: "Margy ID отклонил списание. Проверь баланс и права приложения." };
       await setbal(s.uid, bal + amount);
-      const margy = r.data ? picknum(r.data, ["balance", "coins", "amount"]) : null;
-      return { ok: true, bal: bal + amount, margy };
+      const mbal = r.data ? picknum(r.data, ["balance", "coins", "amount"]) : null;
+      return { ok: true, bal: bal + amount, margy: mbal };
     });
     return json(res, out.ok ? 200 : 400, out);
   } finally {
@@ -511,8 +511,8 @@ async function hgrant(req, res) {
         await setbal(s.uid, bal);
         return { ok: false, error: "Margy ID отклонил выплату. Коины возвращены на баланс казино." };
       }
-      const margy = r.data ? picknum(r.data, ["balance", "coins", "amount"]) : null;
-      return { ok: true, bal: bal - amount, margy };
+      const mbal = r.data ? picknum(r.data, ["balance", "coins", "amount"]) : null;
+      return { ok: true, bal: bal - amount, margy: mbal };
     });
     return json(res, out.ok ? 200 : 400, out);
   } finally {

@@ -57,6 +57,14 @@ const phrases = [
   "Margy Rush готов. Вы — нет"
 ];
 
+const mnames = ["burst", "cookie9", "pent", "pill", "sunny", "cookie4", "oval"];
+let msets = null;
+let mraf = 0;
+let midx = 0;
+let mphase = 0;
+let mprev = 0;
+let mang = 0;
+
 function $(id) { return document.getElementById(id); }
 function ico(n) { return icons[n] || ""; }
 function fmt(n) { return Number(n || 0).toLocaleString("ru-RU"); }
@@ -117,14 +125,6 @@ function toast(msg, err) {
 function openm(id) { $(id).hidden = false; }
 function closem(id) { $(id).hidden = true; }
 
-const mnames = ["burst", "cookie9", "pent", "pill", "sunny", "cookie4", "oval"];
-let msets = null;
-let mraf = 0;
-let midx = 0;
-let mstart = 0;
-let mlast = 0;
-let mang = 0;
-
 function mshape(kind, t) {
   const c = Math.cos(t);
   const s = Math.sin(t);
@@ -179,15 +179,15 @@ function mease(x) {
 }
 
 function mloop(ts) {
-  if (!mlast) mlast = ts;
-  const dt = (ts - mlast) / 1000;
-  mlast = ts;
+  if (!mprev) mprev = ts;
+  const dt = (ts - mprev) / 1000;
+  mprev = ts;
   mang = (mang + dt * 95) % 360;
-  if (!mstart) mstart = ts;
-  let k = (ts - mstart) / 760;
+  if (!mphase) mphase = ts;
+  let k = (ts - mphase) / 760;
   if (k >= 1) {
     midx = (midx + 1) % msets.length;
-    mstart = ts;
+    mphase = ts;
     k = 0;
   }
   const e = k < 0.82 ? mease(k / 0.82) : 1;
@@ -207,8 +207,8 @@ function morphgo() {
     return;
   }
   cancelAnimationFrame(mraf);
-  mlast = 0;
-  mstart = 0;
+  mprev = 0;
+  mphase = 0;
   midx = 0;
   mang = 0;
   mraf = requestAnimationFrame(mloop);
@@ -278,7 +278,7 @@ function wrender() {
   $("wbal").textContent = fmt(m.bal);
   $("wmargy").textContent = m.user ? (m.margy == null ? "Нет данных" : fmt(m.margy)) : "—";
   $("wlim").textContent = "Депозит и вывод от " + m.mincash + ". Ставки от " + m.minbet + " до " + m.maxbet + ".";
-  $("wlogin").hidden = Boolean(m.user) || !m.oauth;
+  $("wlogin").hidden = Boolean(m.user);
 }
 
 function renderme() {
@@ -878,8 +878,8 @@ function krender() {
   if (!r || !st.me) return;
   const ev = r.event;
   const user = st.me.user;
-  $("klogin").hidden = Boolean(user) || !st.me.oauth;
-  $("kklogin").hidden = Boolean(r.krunk) || !st.me.kroauth || !user;
+  $("klogin").hidden = Boolean(user);
+  $("kklogin").hidden = Boolean(r.krunk) || !user;
   $("kmark").hidden = !r.krunk;
   $("kadmin").hidden = !r.admin;
   if (!ev) {
@@ -1103,13 +1103,7 @@ function bindall() {
   document.addEventListener("keydown", e => {
     if (e.key === "Escape") document.querySelectorAll(".veil").forEach(v => { v.hidden = true; });
   });
-  $("loginbtn").addEventListener("click", () => {
-    if (!st.me || !st.me.oauth) {
-      toast("OAuth не настроен: на сервере нет MARGY_CLIENT_SECRET или SESSION_SECRET. Добавь их и сделай Redeploy.", true);
-      return;
-    }
-    location.href = "/api/auth/login?app=main";
-  });
+  $("loginbtn").addEventListener("click", () => { location.href = "/api/auth/login?app=main"; });
   $("wlogin").addEventListener("click", () => { location.href = "/api/auth/login?app=main"; });
   $("klogin").addEventListener("click", () => { location.href = "/api/auth/login?app=main"; });
   $("kklogin").addEventListener("click", () => { location.href = "/api/auth/login?app=krunk"; });
@@ -1166,6 +1160,15 @@ function bindall() {
 }
 
 function init() {
+  setTimeout(() => {
+    if (!$("load").hidden) {
+      $("load").classList.add("out");
+      setTimeout(() => {
+        $("load").hidden = true;
+        cancelAnimationFrame(mraf);
+      }, 400);
+    }
+  }, 12000);
   paint();
   morphgo();
   if (authchk()) return;
