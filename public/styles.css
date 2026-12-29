@@ -24,6 +24,11 @@
 
 html { scrollbar-width: thin; scrollbar-color: var(--wire) var(--page); }
 
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: var(--page); }
+::-webkit-scrollbar-thumb { background: var(--wire); border-radius: 6px; border: 2px solid var(--page); }
+::-webkit-scrollbar-thumb:hover { background: var(--ring); }
+
 html, body { margin: 0; padding: 0; }
 
 body {
@@ -84,7 +89,7 @@ p { margin: 0; }
   color: var(--milk);
   border: 0;
   border-radius: 21px;
-  padding: 8px 16px;
+  padding: 8px 18px;
   font: 700 15px Commissioner, system-ui, sans-serif;
   cursor: pointer;
   transition: background .2s;
@@ -226,7 +231,8 @@ p { margin: 0; }
 .ptitle { flex: 1; display: flex; flex-direction: column; gap: 6px; }
 
 .deco { font-size: 14px; color: var(--dim); }
-.ds { display: none; gap: 10px; align-items: center; color: var(--rim); }
+.ds { display: none; gap: 12px; align-items: center; color: var(--rim); }
+.ds span:nth-child(2n) { color: var(--dim); }
 
 .controls { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end; }
 
@@ -452,6 +458,10 @@ p { margin: 0; }
   flex-direction: column;
   gap: 14px;
 }
+.sheet::-webkit-scrollbar { width: 8px; }
+.sheet::-webkit-scrollbar-track { background: transparent; }
+.sheet::-webkit-scrollbar-thumb { background: var(--wire); border-radius: 5px; border: 0; }
+.sheet::-webkit-scrollbar-thumb:hover { background: var(--ring); }
 
 .shead { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 
@@ -506,7 +516,15 @@ p { margin: 0; }
 
 .loadbox { display: flex; flex-direction: column; align-items: center; gap: 26px; padding: 24px; text-align: center; }
 
-.morph svg { width: 88px; height: 88px; display: block; }
+.morphbox {
+  width: 96px;
+  height: 96px;
+  border-radius: 30px;
+  background: var(--hush);
+  display: grid;
+  place-items: center;
+}
+.morphbox svg { width: 68px; height: 68px; display: block; }
 
 #loadtext { font: 700 27px/1.2 Ysabeau, Georgia, serif; color: var(--milk); min-height: 66px; max-width: 420px; }
 
@@ -521,8 +539,7 @@ p { margin: 0; }
   stroke-linejoin: round;
 }
 .pico [data-ico] svg { width: 26px; height: 26px; }
-.chip [data-ico] svg { width: 18px; height: 18px; }
-.ds [data-ico] svg { width: 16px; height: 16px; }
+.ds [data-ico] svg { width: 18px; height: 18px; }
 .fair summary [data-ico] svg { width: 16px; height: 16px; }
 .cell svg { width: 20px; height: 20px; }
 .mcell svg { width: 26px; height: 26px; }
@@ -532,6 +549,9 @@ body[data-slop="1"] .ds { display: inline-flex; }
 body[data-slop="1"] .wave { display: block; }
 body[data-slop="1"] .line { display: none; }
 body[data-slop="1"] .card { border-radius: 20px 20px 46px 46px; }
+body[data-slop="1"] .pico { border-radius: 50%; }
+body[data-slop="1"] .result { border-radius: 22px 22px 38px 38px; }
+body[data-slop="1"] .fair { border-radius: 20px 20px 30px 30px; }
 
 @keyframes rise {
   from { opacity: 0; transform: translateY(8px); }

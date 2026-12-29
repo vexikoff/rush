@@ -10,7 +10,6 @@ const st = {
 };
 
 const icons = {
-  coin: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/></svg>',
   grid: '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>',
   bomb: '<svg viewBox="0 0 24 24"><path d="M12 2l2 5 5-2-2 5 5 2-5 2 2 5-5-2-2 5-2-5-5 2 2-5-5-2 5-2-2-5 5 2z"/></svg>',
   chart: '<svg viewBox="0 0 24 24"><path d="M3 17l5-6 4 3 6-9"/><path d="M3 21h18"/></svg>',
@@ -20,7 +19,6 @@ const icons = {
   user: '<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>',
   out: '<svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg>',
   check: '<svg viewBox="0 0 24 24"><path d="M4 12l5 5L20 6"/></svg>',
-  warn: '<svg viewBox="0 0 24 24"><path d="M12 3L2 20h20z"/><path d="M12 9v5"/><path d="M12 17h.01"/></svg>',
   star: '<svg viewBox="0 0 24 24"><path d="M12 2l2.9 6.3 6.9.8-5.1 4.7 1.4 6.8-6.1-3.5-6.1 3.5 1.4-6.8L2.2 9.1l6.9-.8z"/></svg>',
   circ: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/></svg>',
   hex: '<svg viewBox="0 0 24 24"><path d="M12 2l8 5v10l-8 5-8-5V7z"/></svg>',
@@ -84,12 +82,13 @@ async function uni(s) {
 }
 
 async function api(path, method, data) {
-  const opt = { method: method || "GET", headers: {} };
+  const opt = { method: method || "GET", headers: {}, signal: AbortSignal.timeout(10000) };
   if (data !== undefined) {
     opt.headers["Content-Type"] = "application/json";
     opt.body = JSON.stringify(data);
   }
-  const r = await fetch(path, opt);
+  let r = null;
+  try { r = await fetch(path, opt); } catch { throw new Error("Сервер не ответил. Попробуй ещё раз."); }
   let j = null;
   try { j = await r.json(); } catch { j = null; }
   if (!j) throw new Error("Сервер ответил непонятно (" + r.status + ")");
@@ -117,6 +116,103 @@ function toast(msg, err) {
 
 function openm(id) { $(id).hidden = false; }
 function closem(id) { $(id).hidden = true; }
+
+const mnames = ["burst", "cookie9", "pent", "pill", "sunny", "cookie4", "oval"];
+let msets = null;
+let mraf = 0;
+let midx = 0;
+let mstart = 0;
+let mlast = 0;
+let mang = 0;
+
+function mshape(kind, t) {
+  const c = Math.cos(t);
+  const s = Math.sin(t);
+  if (kind === "burst") {
+    const r = 34 * (1 - 0.42 * Math.pow(Math.abs(Math.sin(2 * t)), 0.8));
+    return [r * c, r * s];
+  }
+  if (kind === "cookie9") {
+    const r = 30 * (1 + 0.1 * Math.cos(9 * t));
+    return [r * c, r * s];
+  }
+  if (kind === "pent") {
+    const seg = 2 * Math.PI / 5;
+    const u = ((t % seg) + seg) % seg;
+    const rp = 33 * Math.cos(Math.PI / 5) / Math.cos(u - Math.PI / 5);
+    const r = 0.74 * rp + 0.26 * 31;
+    return [r * c, r * s];
+  }
+  if (kind === "pill") {
+    return [37 * Math.sign(c) * Math.pow(Math.abs(c), 0.5), 22 * Math.sign(s) * Math.pow(Math.abs(s), 0.5)];
+  }
+  if (kind === "sunny") {
+    const r = 30 * (1 + 0.12 * Math.cos(8 * t));
+    return [r * c, r * s];
+  }
+  if (kind === "cookie4") {
+    const r = 30 * (1 + 0.11 * Math.cos(4 * t));
+    return [r * c, r * s];
+  }
+  return [34 * c, 24 * s];
+}
+
+function mpts(kind) {
+  const a = [];
+  for (let i = 0; i < 96; i++) a.push(mshape(kind, i / 96 * Math.PI * 2));
+  return a;
+}
+
+function mpath(a, b, k) {
+  let d = "";
+  for (let i = 0; i < 96; i++) {
+    const x = a[i][0] + (b[i][0] - a[i][0]) * k;
+    const y = a[i][1] + (b[i][1] - a[i][1]) * k;
+    d += (i ? "L" : "M") + (50 + x).toFixed(2) + " " + (50 + y).toFixed(2);
+  }
+  return d + "Z";
+}
+
+function mease(x) {
+  const c = 1.15;
+  return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2);
+}
+
+function mloop(ts) {
+  if (!mlast) mlast = ts;
+  const dt = (ts - mlast) / 1000;
+  mlast = ts;
+  mang = (mang + dt * 95) % 360;
+  if (!mstart) mstart = ts;
+  let k = (ts - mstart) / 760;
+  if (k >= 1) {
+    midx = (midx + 1) % msets.length;
+    mstart = ts;
+    k = 0;
+  }
+  const e = k < 0.82 ? mease(k / 0.82) : 1;
+  const p = $("mpath");
+  if (p) {
+    p.setAttribute("d", mpath(msets[midx], msets[(midx + 1) % msets.length], e));
+    p.setAttribute("transform", "rotate(" + mang.toFixed(1) + " 50 50)");
+  }
+  mraf = requestAnimationFrame(mloop);
+}
+
+function morphgo() {
+  msets = mnames.map(mpts);
+  const p = $("mpath");
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    if (p) p.setAttribute("d", mpath(msets[6], msets[6], 0));
+    return;
+  }
+  cancelAnimationFrame(mraf);
+  mlast = 0;
+  mstart = 0;
+  midx = 0;
+  mang = 0;
+  mraf = requestAnimationFrame(mloop);
+}
 
 function otext(m) {
   const map = document.body.dataset.slop === "1" ? slops : texts;
@@ -973,18 +1069,21 @@ async function loadseq() {
   const t = setInterval(() => {
     i = Math.min(i + 1, phrases.length - 2);
     $("loadtext").textContent = phrases[i];
-  }, 950);
+  }, 900);
   const started = Date.now();
   try { await refresh(); } catch (e) { toast(e.message, true); }
   await resume();
   if (st.kpage) await kload();
-  const wait = Math.max(0, 2600 - (Date.now() - started));
+  const wait = Math.max(0, 2200 - (Date.now() - started));
   await new Promise(r => setTimeout(r, wait));
   clearInterval(t);
   $("loadtext").textContent = phrases[phrases.length - 1];
-  await new Promise(r => setTimeout(r, 700));
+  await new Promise(r => setTimeout(r, 650));
   $("load").classList.add("out");
-  setTimeout(() => { $("load").hidden = true; }, 400);
+  setTimeout(() => {
+    $("load").hidden = true;
+    cancelAnimationFrame(mraf);
+  }, 400);
 }
 
 function bindall() {
@@ -1006,7 +1105,7 @@ function bindall() {
   });
   $("loginbtn").addEventListener("click", () => {
     if (!st.me || !st.me.oauth) {
-      toast("OAuth не настроен: на сервере нет MARGY_CLIENT_SECRET или SESSION_SECRET", true);
+      toast("OAuth не настроен: на сервере нет MARGY_CLIENT_SECRET или SESSION_SECRET. Добавь их и сделай Redeploy.", true);
       return;
     }
     location.href = "/api/auth/login?app=main";
@@ -1068,6 +1167,7 @@ function bindall() {
 
 function init() {
   paint();
+  morphgo();
   if (authchk()) return;
   slopset(localStorage.getItem("mrslop") === "1");
   bindall();

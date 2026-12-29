@@ -16,11 +16,9 @@
 <body data-slop="0">
 <div id="load">
   <div class="loadbox">
-    <div class="morph">
+    <div class="morphbox">
       <svg viewBox="0 0 100 100" aria-hidden="true">
-        <path fill="var(--rim)" d="M50 2 C58 30 70 42 98 50 C70 58 58 70 50 98 C42 70 30 58 2 50 C30 42 42 30 50 2 Z">
-          <animate attributeName="d" dur="5.6s" repeatCount="indefinite" calcMode="linear" keyTimes="0;0.1428;0.2857;0.4285;0.5714;0.7142;0.8571;1" values="M50 2 C58 30 70 42 98 50 C70 58 58 70 50 98 C42 70 30 58 2 50 C30 42 42 30 50 2 Z;M50 10 C72 10 90 28 90 50 C90 72 72 90 50 90 C28 90 10 72 10 50 C10 28 28 10 50 10 Z;M50 8 C70 20 88 34 84 56 C80 78 66 92 50 92 C34 92 20 78 16 56 C12 34 30 20 50 8 Z;M50 30 C78 30 96 38 96 50 C96 62 78 70 50 70 C22 70 4 62 4 50 C4 38 22 30 50 30 Z;M20 20 C40 18 60 18 80 20 C82 40 82 60 80 80 C60 82 40 82 20 80 C18 60 18 40 20 20 Z;M50 6 C70 6 78 26 78 50 C78 74 70 94 50 94 C30 94 22 74 22 50 C22 26 30 6 50 6 Z;M50 22 C65 22 78 35 78 50 C78 65 65 78 50 78 C35 78 22 65 22 50 C22 35 35 22 50 22 Z;M50 2 C58 30 70 42 98 50 C70 58 58 70 50 98 C42 70 30 58 2 50 C30 42 42 30 50 2 Z"/>
-        </path>
+        <path id="mpath" fill="var(--rim)" d=""/>
       </svg>
     </div>
     <div id="loadtext">Загружаем медленно, как обещали</div>
@@ -32,7 +30,7 @@
     <img id="logo" src="/logonobg.png" alt="Margy Rush">
   </a>
   <div class="hspace"></div>
-  <button id="balchip" class="chip" type="button" title="Кошелёк"><span data-ico="coin"></span><b id="bal">0</b></button>
+  <button id="balchip" class="chip" type="button" title="Кошелёк"><b id="bal">0</b></button>
   <button id="walbtn" class="ibtn" type="button" title="Кошелёк" aria-label="Кошелёк"><span data-ico="wallet"></span></button>
   <button id="setbtn" class="ibtn" type="button" title="Настройки" aria-label="Настройки"><span data-ico="gear"></span></button>
   <button id="loginbtn" class="btn sm" type="button">Войти</button>
@@ -113,7 +111,7 @@
           <button class="qbtn" type="button" data-bet="mbet" data-val="max">Макс</button>
         </div>
         <button id="mstart" class="btn fill" type="button"><span data-ico="bomb"></span>Начать</button>
-        <button id="mcash" class="btn" type="button" disabled><span data-ico="coin"></span>Забрать</button>
+        <button id="mcash" class="btn" type="button" disabled>Забрать</button>
       </div>
       <div class="stats">
         <div class="stat"><span>Множитель</span><b id="mmult">1.00x</b></div>
@@ -164,7 +162,7 @@
           <button class="qbtn" type="button" data-bet="cbet" data-val="max">Макс</button>
         </div>
         <button id="cstart" class="btn fill" type="button"><span data-ico="chart"></span>Старт</button>
-        <button id="ccash" class="btn" type="button" disabled><span data-ico="coin"></span>Забрать</button>
+        <button id="ccash" class="btn" type="button" disabled>Забрать</button>
       </div>
       <div id="cres" class="result" hidden>
         <b id="crmult">0x</b>
@@ -209,7 +207,7 @@
             <input id="kbet" class="input" type="number" min="5" step="1" value="10" inputmode="numeric">
           </div>
           <div class="krow">
-            <button id="kbetbtn" class="btn fill" type="button"><span data-ico="coin"></span>Поставить</button>
+            <button id="kbetbtn" class="btn fill" type="button">Поставить</button>
             <button id="kmark" class="btn" type="button" hidden><span data-ico="user"></span>Отметиться в профиле</button>
           </div>
           <div id="kboard" class="board"></div>
@@ -267,7 +265,7 @@
     <div class="setrow">
       <div class="settext">
         <b>Материал слоп</b>
-        <p class="msg">Декоративные подписи и разделители превращаются в кружки, звёзды, многоугольники и волны. Цифры, ставки, кнопки и названия игр не трогаем.</p>
+        <p class="msg">Подписи и разделители превращаются в кружки, звёзды, многоугольники и волны, поверхности становятся каплями. Цифры, ставки, кнопки и названия игр не трогаем.</p>
       </div>
       <button id="slopt" class="switch" type="button" aria-pressed="false" aria-label="Материал слоп"><span class="knob"></span></button>
     </div>
