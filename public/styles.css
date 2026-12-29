@@ -60,7 +60,7 @@ h3 { font-size: 20.5px; line-height: 1.25; }
 p { margin: 0; }
 
 .oil {
-  position: absolute;
+  position: fixed;
   top: 0;
   left: 0;
   z-index: 0;
@@ -68,21 +68,9 @@ p { margin: 0; }
 }
 .oil-roof { fill: var(--body); }
 .oil-hang { fill: var(--body); }
+.oil-seat { fill: var(--body); }
 
 #app { position: relative; z-index: 1; }
-
-.tabdrop {
-  position: absolute;
-  left: 0;
-  top: 0;
-  z-index: 0;
-  pointer-events: none;
-  overflow: visible;
-}
-.drop-body { fill: var(--hush); }
-.drop-rim { fill: none; stroke: var(--rim); stroke-width: 3; stroke-linecap: round; }
-
-body[data-ink="1"] .tab.on { background: transparent; }
 
 .bar { max-width: 820px; margin: 0 auto; padding: 0 16px; }
 
@@ -270,7 +258,20 @@ body[data-ink="1"] .tab.on { background: transparent; }
   transition: color calc(.2s * var(--anim));
 }
 .tab:hover { color: var(--milk); }
-.tab.on { color: var(--milk); background: var(--hush); }
+.tab.on { color: var(--milk); }
+
+body[data-ink="0"] .tab.on { background: var(--hush); }
+body[data-ink="0"] .tab.on::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: 6px;
+  transform: translateX(-50%);
+  width: 24px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--rim);
+}
 
 .page { max-width: 820px; margin: 0 auto; padding: 14px 16px 30px; display: flex; flex-direction: column; gap: 30px; }
 
