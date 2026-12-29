@@ -834,10 +834,10 @@ function krender() {
   $("kbet").disabled = !open || !user;
   if (ev.st === "done") {
     $("kmsg").hidden = false;
-    $("kmsg").textContent = ev.winner ? "Ивент закрыт. Победил " + ev.winner.nick + ". Выплачено " + fmt(ev.paid) + " коинов." : "Ивент закрыт. Ставок не было.";
+    $("kmsg").textContent = ev.winner ? "Ивент закрыт. Подарок забрал " + ev.winner.nick + ". Банк " + fmt(ev.paid) + " коинов выплачен инициатору." : "Ивент закрыт. Ставок не было.";
   } else if (ev.st === "pending") {
     $("kmsg").hidden = false;
-    $("kmsg").textContent = "Ивент ждёт выплаты. Админ повторит.";
+    $("kmsg").textContent = "Банк ждёт выплаты. Инициатору нужно снова войти, потом админ повторит.";
   } else if (!open) {
     $("kmsg").hidden = false;
     $("kmsg").textContent = "Приём ставок закрыт. Ждём завершения.";
@@ -899,11 +899,11 @@ async function kpic() {
 }
 
 async function kfinish() {
-  if (!window.confirm("Завершить ивент и выплатить победителю?")) return;
+  if (!window.confirm("Завершить ивент и выплатить банк инициатору?")) return;
   $("kfinish").disabled = true;
   try {
     const r = await api("/api/krunk/finish", "POST", {});
-    toast(r.winner ? "Победил " + r.winner.nick + ". Выплачено " + fmt(r.paid) + " коинов." : "Ивент закрыт. Ставок не было.");
+    toast(r.winner ? "Подарок забрал " + r.winner.nick + ". Банк " + fmt(r.paid) + " коинов ушёл инициатору." : "Ивент закрыт. Ставок не было.");
     await kload();
   } catch (e) {
     toast(e.message, true);
