@@ -19,8 +19,7 @@ const icons = {
   user: '<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>',
   check: '<svg viewBox="0 0 24 24"><path d="M4 12l5 5L20 6"/></svg>',
   star: '<svg viewBox="0 0 24 24"><path d="M12 2l2.9 6.3 6.9.8-5.1 4.7 1.4 6.8-6.1-3.5-6.1 3.5 1.4-6.8L2.2 9.1l6.9-.8z"/></svg>',
-  circ: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/></svg>',
-  hex: '<svg viewBox="0 0 24 24"><path d="M12 2l8 5v10l-8 5-8-5V7z"/></svg>',
+  sq: '<svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="3"/></svg>',
   drop: '<svg viewBox="0 0 24 24"><path d="M12 3c4 5 7 8 7 12a7 7 0 01-14 0c0-4 3-7 7-12z"/></svg>',
   gift: '<svg viewBox="0 0 24 24"><path d="M20 12v9H4v-9"/><path d="M2 7h20v5H2z"/><path d="M12 22V7"/><path d="M12 7c-2 0-4-1-4-3 0-1 1-2 2-2 2 0 2 3 2 5z"/><path d="M12 7c2 0 4-1 4-3 0-1-1-2-2-2-2 0-2 3-2 5z"/></svg>',
   shield: '<svg viewBox="0 0 24 24"><path d="M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6z"/><path d="M9 12l2 2 4-4"/></svg>'
@@ -57,6 +56,7 @@ const phrases = [
 ];
 
 const mnames = ["burst", "cookie9", "pent", "pill", "sunny", "cookie4", "oval"];
+const mnamesslop = ["sq", "dia", "bar", "sq2", "dia", "bar", "sq"];
 let msets = null;
 let mraf = 0;
 let midx = 0;
@@ -64,9 +64,19 @@ let mphase = 0;
 let mprev = 0;
 let mang = 0;
 
+let sgl = null;
+let sgprog = null;
+let sgraf = 0;
+let sgt0 = 0;
+let sgmx = 0.5;
+let sgmy = 0.5;
+
 function $(id) { return document.getElementById(id); }
 function ico(n) { return icons[n] || ""; }
 function fmt(n) { return Number(n || 0).toLocaleString("ru-RU"); }
+function slopon() { return document.body.dataset.slop === "1"; }
+
+function cellico() { return slopon() ? "sq" : "drop"; }
 
 function paint() {
   document.querySelectorAll("[data-ico]").forEach(el => { el.innerHTML = ico(el.getAttribute("data-ico")); });
@@ -124,6 +134,76 @@ function toast(msg, err) {
 function openm(id) { $(id).hidden = false; }
 function closem(id) { $(id).hidden = true; }
 
+function sgvert() {
+  return "attribute vec2 p;void main(){gl_Position=vec4(p,0.0,1.0);}";
+}
+
+function sgfrag() {
+  return "precision mediump float;uniform vec2 r;uniform float t;uniform vec2 m;void main(){vec2 uv=(gl_FragCoord.xy-0.5*r)/r.y;float g=0.0;vec2 q=uv*vec2(2.2,2.2)+vec2(t*0.05,0.0);vec2 f=abs(fract(q)-0.5);float line=smoothstep(0.48,0.5,max(f.x,f.y));float w1=sin(uv.x*3.0+t*0.8)*0.12;float w2=sin(uv.x*7.0-t*1.3)*0.05;float d1=abs(uv.y-w1);float d2=abs(uv.y-0.35-w2);float d3=abs(uv.y+0.4+w1*0.6);float beam=smoothstep(0.02,0.0,d1)+smoothstep(0.015,0.0,d2)*0.7+smoothstep(0.015,0.0,d3)*0.5;float dm=length(uv-m+vec2(0.0,0.0));float glow=smoothstep(0.5,0.0,dm)*0.25;vec3 base=vec3(0.07,0.09,0.07);vec3 grid=vec3(0.29,0.42,0.29);vec3 rim=vec3(0.30,0.65,0.30);vec3 pink=vec3(0.94,0.56,0.51);vec3 c=base+grid*line*0.35+rim*beam*0.55+pink*smoothstep(0.012,0.0,d2)*0.5+rim*glow;gl_FragColor=vec4(c,1.0);}";
+}
+
+function sgstart() {
+  const cv = $("sg");
+  if (!cv || sgl) return;
+  const gl = cv.getContext("webgl");
+  if (!gl) return;
+  sgl = gl;
+  const vs = gl.createShader(gl.VERTEX_SHADER);
+  gl.shaderSource(vs, sgvert());
+  gl.compileShader(vs);
+  const fs = gl.createShader(gl.FRAGMENT_SHADER);
+  gl.shaderSource(fs, sgfrag());
+  gl.compileShader(fs);
+  sgprog = gl.createProgram();
+  gl.attachShader(sgprog, vs);
+  gl.attachShader(sgprog, fs);
+  gl.linkProgram(sgprog);
+  gl.useProgram(sgprog);
+  const buf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  const loc = gl.getAttribLocation(sgprog, "p");
+  gl.enableVertexAttribArray(loc);
+  gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+  t0sg();
+  window.addEventListener("mousemove", sgmouse);
+  sgraf = requestAnimationFrame(sgloop);
+}
+
+function t0sg() {
+  sgt0 = performance.now();
+}
+
+function sgmouse(e) {
+  sgmx = e.clientX / window.innerWidth;
+  sgmy = 1 - e.clientY / window.innerHeight;
+}
+
+function sgloop(ts) {
+  if (!sgl) return;
+  const cv = $("sg");
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  if (cv.width !== w || cv.height !== h) {
+    cv.width = w;
+    cv.height = h;
+    sgl.viewport(0, 0, w, h);
+  }
+  const t = (ts - sgt0) / 1000;
+  sgl.uniform2f(sgl.getUniformLocation(sgprog, "r"), w, h);
+  sgl.uniform1f(sgl.getUniformLocation(sgprog, "t"), t);
+  sgl.uniform2f(sgl.getUniformLocation(sgprog, "m"), (sgmx - 0.5) * 2 * (w / h) * 0.5, (sgmy - 0.5) * 1.0);
+  sgl.drawArrays(sgl.TRIANGLES, 0, 3);
+  sgraf = requestAnimationFrame(sgloop);
+}
+
+function sgstop() {
+  cancelAnimationFrame(sgraf);
+  window.removeEventListener("mousemove", sgmouse);
+  sgl = null;
+  sgprog = null;
+}
+
 function mshape(kind, t) {
   const c = Math.cos(t);
   const s = Math.sin(t);
@@ -152,6 +232,20 @@ function nrmv(a) {
   return [a[0] / l, a[1] / l];
 }
 
+function rpoly(pts, r) {
+  let d = "";
+  const n = pts.length;
+  for (let i = 0; i < n; i++) {
+    const p = pts[i];
+    const u1 = nrmv(subv(pts[(i + n - 1) % n], p));
+    const u2 = nrmv(subv(pts[(i + 1) % n], p));
+    const a = [p[0] + u1[0] * r, p[1] + u1[1] * r];
+    const b = [p[0] + u2[0] * r, p[1] + u2[1] * r];
+    d += (i ? " L " : "M ") + a[0].toFixed(2) + " " + a[1].toFixed(2) + " Q " + p[0].toFixed(2) + " " + p[1].toFixed(2) + " " + b[0].toFixed(2) + " " + b[1].toFixed(2);
+  }
+  return d + " Z";
+}
+
 function rpill() {
   const w = 37;
   const h = 20;
@@ -164,23 +258,36 @@ function rpent() {
     const a = -Math.PI / 2 + i * 2 * Math.PI / 5;
     pts.push([33 * Math.cos(a), 33 * Math.sin(a)]);
   }
-  const r = 11;
-  let d = "";
-  for (let i = 0; i < 5; i++) {
-    const p = pts[i];
-    const u1 = nrmv(subv(pts[(i + 4) % 5], p));
-    const u2 = nrmv(subv(pts[(i + 1) % 5], p));
-    const a = [p[0] + u1[0] * r, p[1] + u1[1] * r];
-    const b = [p[0] + u2[0] * r, p[1] + u2[1] * r];
-    d += (i ? " L " : "M ") + a[0].toFixed(2) + " " + a[1].toFixed(2) + " Q " + p[0].toFixed(2) + " " + p[1].toFixed(2) + " " + b[0].toFixed(2) + " " + b[1].toFixed(2);
-  }
-  return d + " Z";
+  return rpoly(pts, 11);
+}
+
+function rsq() {
+  return rpoly([[-28, -28], [28, -28], [28, 28], [-28, 28]], 10);
+}
+
+function rsq2() {
+  return rpoly([[-18, -18], [18, -18], [18, 18], [-18, 18]], 6);
+}
+
+function rdia() {
+  return rpoly([[0, -34], [34, 0], [0, 34], [-34, 0]], 10);
+}
+
+function rbar() {
+  return rpoly([[-36, -14], [36, -14], [36, 14], [-36, 14]], 12);
 }
 
 function mpts(kind) {
-  if (kind === "pill" || kind === "pent") {
+  let d = null;
+  if (kind === "pill") d = rpill();
+  if (kind === "pent") d = rpent();
+  if (kind === "sq") d = rsq();
+  if (kind === "sq2") d = rsq2();
+  if (kind === "dia") d = rdia();
+  if (kind === "bar") d = rbar();
+  if (d) {
     const t = $("mtmp");
-    t.setAttribute("d", kind === "pill" ? rpill() : rpent());
+    t.setAttribute("d", d);
     const L = t.getTotalLength();
     const a = [];
     for (let i = 0; i < 96; i++) {
@@ -231,10 +338,10 @@ function mloop(ts) {
 }
 
 function morphgo() {
-  msets = mnames.map(mpts);
+  msets = (slopon() ? mnamesslop : mnames).map(mpts);
   const p = $("mpath");
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    if (p) p.setAttribute("d", mpath(msets[6], msets[6], 0));
+    if (p) p.setAttribute("d", mpath(msets[0], msets[0], 0));
     return;
   }
   cancelAnimationFrame(mraf);
@@ -245,8 +352,38 @@ function morphgo() {
   mraf = requestAnimationFrame(mloop);
 }
 
+function prefsload() {
+  const num = (v, d, lo, hi) => {
+    const n = Number(localStorage.getItem(v));
+    return Number.isFinite(n) && n >= lo && n <= hi ? n : d;
+  };
+  return {
+    sp: num("mrspeed", 100, 25, 200),
+    pr: num("mrspring", 50, 0, 100),
+    z: num("mrzoom", 100, 90, 115),
+    sg: localStorage.getItem("mrsg") === "1"
+  };
+}
+
+function prefsapply(p) {
+  document.documentElement.style.setProperty("--anim", String(100 / p.sp));
+  document.documentElement.style.setProperty("--pour", "cubic-bezier(.3," + (1 + p.pr / 40).toFixed(2) + ",.5,1)");
+  document.body.style.zoom = String(p.z / 100);
+  document.body.dataset.sg = p.sg ? "1" : "0";
+  $("sg").hidden = !p.sg;
+  if (p.sg) sgstart();
+  else sgstop();
+  $("speed").value = String(p.sp);
+  $("spring").value = String(p.pr);
+  $("zoom").value = String(p.z);
+  $("speedv").textContent = p.sp + "%";
+  $("springv").textContent = p.pr + "%";
+  $("zoomv").textContent = p.z + "%";
+  $("sgt").setAttribute("aria-pressed", p.sg ? "true" : "false");
+}
+
 function otext(m) {
-  const map = document.body.dataset.slop === "1" ? slops : texts;
+  const map = slopon() ? slops : texts;
   const k = String(m);
   if (map[k]) return map[k];
   if (m <= 0) return map["0"];
@@ -275,21 +412,6 @@ function cpoint(u, v) {
   if (u < 0.97) return Math.round((1.01 + 0.59 * v) * 100) / 100;
   if (u < 0.99) return Math.round((1.61 + 0.79 * v) * 100) / 100;
   return Math.round((2.41 + 1.19 * v) * 100) / 100;
-}
-
-function prefsload() {
-  const a = Number(localStorage.getItem("mranim"));
-  const z = Number(localStorage.getItem("mrzoom"));
-  return { a: Number.isFinite(a) && a >= 0 && a <= 100 ? a : 100, z: Number.isFinite(z) && z >= 90 && z <= 115 ? z : 100 };
-}
-
-function prefsapply(p) {
-  document.documentElement.style.setProperty("--anim", String(p.a / 100));
-  document.body.style.zoom = String(p.z / 100);
-  $("anim").value = String(p.a);
-  $("zoom").value = String(p.z);
-  $("animv").textContent = p.a + "%";
-  $("zoomv").textContent = p.z + "%";
 }
 
 function renderbal() {
@@ -332,7 +454,6 @@ function needuser() {
 function wrender() {
   const m = st.me;
   if (!m) return;
-  $("wlim").textContent = "Ставки от " + m.minbet + " до " + m.maxbet + ". Коины списываются и платятся напрямую с аккаунта Margy ID, без переноса в казино.";
   $("wlogin").hidden = Boolean(m.user);
   renderbal();
 }
@@ -383,7 +504,7 @@ async function invload() {
     if (!r.items || r.items.length === 0) {
       const p = document.createElement("p");
       p.className = "msg";
-      p.textContent = "Пока пусто. Выигрывай ивенты Krunk.";
+      p.textContent = "Пока пусто.";
       list.appendChild(p);
     } else {
       r.items.forEach(x => {
@@ -398,8 +519,21 @@ async function invload() {
         list.appendChild(row);
       });
     }
-    $("invnote").textContent = r.sellnote || "Продать можно будет позже. Админ напишет, когда будет готов.";
-  } catch (e) { toast(e.message, true); }
+    return r;
+  } catch (e) {
+    toast(e.message, true);
+    return null;
+  }
+}
+
+async function sellcheck() {
+  if (!st.me || !st.me.user) return;
+  const r = await invload();
+  if (!r) return;
+  if (r.sellopen && localStorage.getItem("mrsellseen") !== "1") {
+    localStorage.setItem("mrsellseen", "1");
+    toast("Продажа подарков открыта");
+  }
 }
 
 function sgrid(armed) {
@@ -410,7 +544,7 @@ function sgrid(armed) {
     c.type = "button";
     c.className = "cell";
     c.disabled = !armed;
-    c.innerHTML = ico("drop");
+    c.innerHTML = ico(cellico());
     c.setAttribute("aria-label", "Карточка " + (i + 1));
     c.addEventListener("click", () => spin(i));
     g.appendChild(c);
@@ -515,7 +649,7 @@ function mgrid(armed) {
     c.type = "button";
     c.className = "mcell";
     c.disabled = !armed;
-    c.innerHTML = ico("drop");
+    c.innerHTML = ico(cellico());
     c.setAttribute("aria-label", "Клетка " + (i + 1));
     c.addEventListener("click", () => mclick(i));
     g.appendChild(c);
@@ -613,7 +747,7 @@ function mfin(r) {
       c.innerHTML = ico("check");
     } else {
       c.classList.add("dim");
-      c.innerHTML = ico("circ");
+      c.innerHTML = ico("sq");
     }
   });
   const mult = r.mult || 0;
@@ -884,6 +1018,9 @@ function slopset(on) {
   document.body.dataset.slop = on ? "1" : "0";
   $("slopt").setAttribute("aria-pressed", on ? "true" : "false");
   localStorage.setItem("mrslop", on ? "1" : "0");
+  if (!st.sopen) sgrid(false);
+  if (!st.mlive) mgrid(false);
+  morphgo();
   if (st.slast) $("srtext").textContent = otext(st.slast.mult);
   if (st.mlast) $("mrtext").textContent = otext(st.mlast.mult || 0);
   if (st.clast) $("crtext").textContent = otext(st.clast.won ? st.clast.mult : 0);
@@ -988,7 +1125,7 @@ function krender() {
   $("kbet").disabled = !open || !user;
   if (ev.st === "done") {
     $("kmsg").hidden = false;
-    $("kmsg").textContent = ev.winner ? "Ивент закрыт. Подарок забрал " + ev.winner.nick + ". Банк " + fmt(ev.paid) + " коинов ушёл " + (ev.bankto || "инициатору") + "." : "Ивент закрыт. Ставок не было.";
+    $("kmsg").textContent = ev.winner ? "Ивент закрыт. Подарок забрал " + ev.winner.nick + "." : "Ивент закрыт. Ставок не было.";
   } else if (now < (ev.starts || 0)) {
     $("kmsg").hidden = false;
     $("kmsg").textContent = "Ивент ещё не открыт. Ставки начнутся после старта.";
@@ -1029,12 +1166,6 @@ async function kbet() {
   }
 }
 
-function tolocal(ms) {
-  const d = new Date(ms);
-  const p = n => String(n).padStart(2, "0");
-  return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate()) + "T" + p(d.getHours()) + ":" + p(d.getMinutes());
-}
-
 async function ksave() {
   const ends = new Date($("kaends").value).getTime();
   const starts = $("kastarts").value ? new Date($("kastarts").value).getTime() : Date.now();
@@ -1061,12 +1192,21 @@ async function kpic() {
   finally { $("kpicbtn").disabled = false; }
 }
 
+async function ksell() {
+  $("ksell").disabled = true;
+  try {
+    await api("/api/krunk/event", "POST", { action: "sellopen" });
+    toast("Продажа открыта");
+  } catch (e) { toast(e.message, true); }
+  finally { $("ksell").disabled = false; }
+}
+
 async function kfinish() {
   if (!window.confirm("Завершить ивент и выбрать победителя?")) return;
   $("kfinish").disabled = true;
   try {
     const r = await api("/api/krunk/finish", "POST", {});
-    toast(r.winner ? "Подарок забрал " + r.winner.nick + ". Банк " + fmt(r.paid) + " коинов ушёл " + (r.bankto || "инициатору") + "." : "Ивент закрыт. Ставок не было.");
+    toast(r.winner ? "Подарок забрал " + r.winner.nick + "." : "Ивент закрыт. Ставок не было.");
     await kload();
   } catch (e) {
     toast(e.message, true);
@@ -1146,6 +1286,7 @@ async function loadseq() {
   try { await refresh(); } catch (e) { toast(e.message, true); }
   await resume();
   if (st.kpage) await kload();
+  await sellcheck();
   const wait = Math.max(0, 2200 - (Date.now() - started));
   await new Promise(r => setTimeout(r, wait));
   clearInterval(t);
@@ -1155,6 +1296,7 @@ async function loadseq() {
   setTimeout(() => {
     $("load").hidden = true;
     cancelAnimationFrame(mraf);
+    if (!prefsload().sg) morphgo();
   }, 400);
 }
 
@@ -1207,16 +1349,28 @@ function bindall() {
       $(id).value = v === "max" ? String(st.me ? st.me.maxbet : 100) : v;
     });
   });
-  $("anim").addEventListener("input", () => {
+  $("speed").addEventListener("input", () => {
     const p = prefsload();
-    p.a = Number($("anim").value);
-    localStorage.setItem("mranim", String(p.a));
+    p.sp = Number($("speed").value);
+    localStorage.setItem("mrspeed", String(p.sp));
+    prefsapply(p);
+  });
+  $("spring").addEventListener("input", () => {
+    const p = prefsload();
+    p.pr = Number($("spring").value);
+    localStorage.setItem("mrspring", String(p.pr));
     prefsapply(p);
   });
   $("zoom").addEventListener("input", () => {
     const p = prefsload();
     p.z = Number($("zoom").value);
     localStorage.setItem("mrzoom", String(p.z));
+    prefsapply(p);
+  });
+  $("sgt").addEventListener("click", () => {
+    const p = prefsload();
+    p.sg = !p.sg;
+    localStorage.setItem("mrsg", p.sg ? "1" : "0");
     prefsapply(p);
   });
   $("sdeal").addEventListener("click", deal);
@@ -1233,6 +1387,7 @@ function bindall() {
   $("kbetbtn").addEventListener("click", kbet);
   $("ksave").addEventListener("click", ksave);
   $("kpicbtn").addEventListener("click", kpic);
+  $("ksell").addEventListener("click", ksell);
   $("kfinish").addEventListener("click", kfinish);
   $("kmark").addEventListener("click", kmark);
 }

@@ -31,6 +31,10 @@
       "destination": "/api/router?route=app/budget"
     },
     {
+      "source": "/api/inv",
+      "destination": "/api/router?route=inv"
+    },
+    {
       "source": "/api/games/slots",
       "destination": "/api/router?route=games/slots"
     },

@@ -13,7 +13,8 @@
 <link rel="stylesheet" href="/styles.css">
 <script defer src="/app.js"></script>
 </head>
-<body data-slop="0">
+<body data-slop="0" data-sg="0">
+<canvas id="sg" hidden></canvas>
 <div id="load">
   <div class="loadbox">
     <div class="morphbox">
@@ -51,14 +52,14 @@
         <span class="pico"><span data-ico="grid"></span></span>
         <div class="ptitle">
           <h2>Ну типа карточки</h2>
-          <div class="deco"><span class="dt">Сетка 6×6. Выбери одну карточку. После хода покажем все, чтобы ты пожалел.</span><span class="ds"><span data-ico="circ"></span><span data-ico="star"></span><span data-ico="hex"></span><span data-ico="circ"></span></span></div>
+          <div class="deco"><span class="dt">Сетка 6×6. Выбери одну карточку. После хода покажем все, чтобы ты пожалел.</span><span class="ds"><span data-ico="sq"></span><span data-ico="sq"></span><span data-ico="sq"></span><span data-ico="sq"></span></span></div>
         </div>
         <span class="chip mini">RTP 86%</span>
       </div>
       <div class="controls">
         <div class="field">
           <label for="sbet">Ставка</label>
-          <input id="sbet" class="input" type="number" min="5" max="100" step="1" value="10" inputmode="numeric">
+          <input id="sbet" class="input" type="number" min="5" step="1" value="10" inputmode="numeric">
         </div>
         <div class="quick">
           <button class="qbtn" type="button" data-bet="sbet" data-val="5">5</button>
@@ -94,13 +95,13 @@
         <span class="pico bad"><span data-ico="bomb"></span></span>
         <div class="ptitle">
           <h2>Убийственное количество</h2>
-          <div class="deco"><span class="dt">4 мины на старте. После каждого безопасного клика плюс одна мина. Кликай, пока есть безопасные клетки.</span><span class="ds"><span data-ico="star"></span><span data-ico="circ"></span><span data-ico="hex"></span><span data-ico="star"></span></span></div>
+          <div class="deco"><span class="dt">4 мины на старте. После каждого безопасного клика плюс одна мина. Кликай, пока есть безопасные клетки.</span><span class="ds"><span data-ico="sq"></span><span data-ico="sq"></span><span data-ico="sq"></span><span data-ico="sq"></span></span></div>
         </div>
       </div>
       <div class="controls">
         <div class="field">
           <label for="mbet">Ставка</label>
-          <input id="mbet" class="input" type="number" min="5" max="100" step="1" value="10" inputmode="numeric">
+          <input id="mbet" class="input" type="number" min="5" step="1" value="10" inputmode="numeric">
         </div>
         <div class="quick">
           <button class="qbtn" type="button" data-bet="mbet" data-val="5">5</button>
@@ -141,7 +142,7 @@
         <span class="pico warn"><span data-ico="chart"></span></span>
         <div class="ptitle">
           <h2>Упади, обанкроться, выйди</h2>
-          <div class="deco"><span class="dt">Множитель растёт с нуля. Жми Забрать, пока не поздно. Точка краша закоммичена заранее.</span><span class="ds"><span data-ico="hex"></span><span data-ico="star"></span><span data-ico="circ"></span><span data-ico="hex"></span></span></div>
+          <div class="deco"><span class="dt">Множитель растёт с нуля. Жми Забрать, пока не поздно.</span><span class="ds"><span data-ico="sq"></span><span data-ico="sq"></span><span data-ico="sq"></span><span data-ico="sq"></span></span></div>
         </div>
       </div>
       <div class="crashbox">
@@ -151,7 +152,7 @@
       <div class="controls">
         <div class="field">
           <label for="cbet">Ставка</label>
-          <input id="cbet" class="input" type="number" min="5" max="100" step="1" value="10" inputmode="numeric">
+          <input id="cbet" class="input" type="number" min="5" step="1" value="10" inputmode="numeric">
         </div>
         <div class="quick">
           <button class="qbtn" type="button" data-bet="cbet" data-val="5">5</button>
@@ -185,7 +186,7 @@
         <span class="pico"><span data-ico="gift"></span></span>
         <div class="ptitle">
           <h2>Krunk: сломай койны</h2>
-          <div class="deco"><span class="dt">Кто больше поставил — того чаще выбирает рандом. Банк уходит тому, кому назначил ивент. Ставки не возвращаются.</span><span class="ds"><span data-ico="star"></span><span data-ico="hex"></span><span data-ico="circ"></span><span data-ico="star"></span></span></div>
+          <div class="deco"><span class="dt">Ивент с подарком.</span><span class="ds"><span data-ico="sq"></span><span data-ico="sq"></span><span data-ico="sq"></span><span data-ico="sq"></span></span></div>
         </div>
       </div>
       <div id="kevent">
@@ -229,6 +230,7 @@
         <div class="krow">
           <button id="ksave" class="btn fill" type="button">Сохранить ивент</button>
           <button id="kpicbtn" class="btn" type="button">Обновить фото</button>
+          <button id="ksell" class="btn" type="button">Открыть продажу</button>
           <button id="kfinish" class="btn bad" type="button">Завершить и выплатить</button>
         </div>
       </div>
@@ -250,7 +252,6 @@
       <div class="wrow"><span>Margy Coins на аккаунте</span><b id="wbal">—</b></div>
       <div class="wrow" id="wqrow" hidden><span>Ждёт выплаты</span><b id="wqueue">0</b></div>
     </div>
-    <div id="wlim" class="hint">Ставки от 5 до 100. Коины списываются и платятся напрямую с аккаунта Margy ID, без переноса в казино.</div>
     <div class="krow">
       <button id="wlogin" class="btn" type="button" hidden>Войти через Margy ID</button>
       <button id="wrefresh" class="btn sm" type="button">Обновить</button>
@@ -275,7 +276,6 @@
   <div class="sheet" role="dialog" aria-modal="true" aria-label="Инвентарь">
     <div class="shead"><h2>Инвентарь Krunk</h2><button id="invclose" class="ibtn" type="button" aria-label="Закрыть"><span data-ico="x"></span></button></div>
     <div id="invlist" class="invlist"></div>
-    <p id="invnote" class="hint">Продать можно будет позже. Админ напишет, когда будет готов.</p>
   </div>
 </div>
 <div id="setm" class="veil" hidden>
@@ -284,27 +284,32 @@
     <div class="setrow">
       <div class="settext">
         <b>Материал слоп</b>
-        <p class="msg">Подписи и разделители превращаются в кружки, звёзды, многоугольники и волны, поверхности становятся каплями.</p>
+        <p class="msg">Квадратики вместо каплей, волны вместо линий.</p>
       </div>
       <button id="slopt" class="switch" type="button" aria-pressed="false" aria-label="Материал слоп"><span class="knob"></span></button>
     </div>
     <div class="setrow">
       <div class="settext">
-        <b>Анимации</b>
-        <p class="msg">Ноль — всё мгновенно, сто — полностью пружинные.</p>
+        <b>SuperGraph</b>
+        <p class="msg">WebGL-фон и стеклянные поверхности.</p>
       </div>
-      <b id="animv" class="setval">100%</b>
+      <button id="sgt" class="switch" type="button" aria-pressed="false" aria-label="SuperGraph"><span class="knob"></span></button>
     </div>
-    <input id="anim" class="slider" type="range" min="0" max="100" step="5" value="100" aria-label="Анимации">
     <div class="setrow">
-      <div class="settext">
-        <b>Масштаб интерфейса</b>
-        <p class="msg">Размер всего интерфейса от 90 до 115 процентов.</p>
-      </div>
+      <div class="settext"><b>Скорость анимаций</b></div>
+      <b id="speedv" class="setval">100%</b>
+    </div>
+    <input id="speed" class="slider" type="range" min="25" max="200" step="5" value="100" aria-label="Скорость анимаций">
+    <div class="setrow">
+      <div class="settext"><b>Пружина</b></div>
+      <b id="springv" class="setval">50%</b>
+    </div>
+    <input id="spring" class="slider" type="range" min="0" max="100" step="5" value="50" aria-label="Пружина">
+    <div class="setrow">
+      <div class="settext"><b>Масштаб интерфейса</b></div>
       <b id="zoomv" class="setval">100%</b>
     </div>
     <input id="zoom" class="slider" type="range" min="90" max="115" step="1" value="100" aria-label="Масштаб интерфейса">
-    <p class="hint">Движение уважает prefers-reduced-motion системы.</p>
   </div>
 </div>
 <div id="policym" class="veil" hidden>
@@ -314,9 +319,7 @@
       <h3>Кто это сделал</h3>
       <p>Margy Rush — фанатский рофл-проект. Его не создавал Нарезанный, и он никак не связан с ним официально. При разработке использовался ИИ.</p>
       <h3>Деньги</h3>
-      <p>Здесь нет реальных денег и нет внутреннего баланса казино. Ставки списываются напрямую с твоих Margy Coins, выигрыши платятся напрямую туда же.</p>
-      <h3>Честность</h3>
-      <p>Генерация только на сервере, commit-reveal: хеш сида показывается до хода, сид раскрывается после. Твой сид влияет на исход, ставка на исход не влияет. Проверка кнопкой «Проверить» в каждой игре.</p>
+      <p>Здесь нет реальных денег. Только виртуальные Margy Coins.</p>
       <h3>Поддержка</h3>
       <p>Её нет. Только Нарезанному поможем. Тебе — нет.</p>
     </div>

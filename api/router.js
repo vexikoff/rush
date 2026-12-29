@@ -14,9 +14,8 @@ const cfg = {
   host: "https://id.narez.xyz",
   dom: "https://rush.vexikoff.xyz",
   minbet: 5,
-  maxbet: 100,
   krmin: 5,
-  krcap: 500,
+  krcap: 100000,
   steps: [1.33, 1.2, 1.1, 1.08, 1.05, 1.03],
   tailstep: 1.02,
   rate: 0.12,
@@ -291,7 +290,7 @@ async function reserve(tok) {
 }
 
 function limits(resv) {
-  const max = Math.max(cfg.minbet, Math.min(cfg.maxbet, Math.floor(resv / 3.6)));
+  const max = Math.max(cfg.minbet, Math.floor(resv / 3.6));
   return { minbet: cfg.minbet, maxbet: max };
 }
 
@@ -391,7 +390,7 @@ function demonEvent() {
     id: "demon",
     title: "Подарок Демона",
     prize: "Демон",
-    desc: "Откроется 1 января 2027 в 0:00 МСК. Победителя выбирают ставки плюс рандом: шанс пропорционален сумме ставок. Все монеты идут через официального бота, Krunk не имеет доступа к монетам. Банк уходит @vexikoff. Подарок появится в инвентаре Krunk, продать можно будет позже. Админ напишет, когда будет готов.",
+    desc: "Откроется 1 января 2027 в 0:00 МСК.",
     photo: "/krunk/demon.png",
     starts,
     ends: starts + 7 * 86400000,
@@ -543,7 +542,8 @@ async function hinv(req, res) {
   const s = sess(req);
   if (!s) return json(res, 401, { ok: false, error: "Сначала войди" });
   const items = await jget("inv:" + s.uid) || [];
-  return json(res, 200, { ok: true, items, sellnote: "Продать можно будет позже. Админ напишет, когда будет готов." });
+  const f = await jget("flag:sell");
+  return json(res, 200, { ok: true, items, sellopen: Boolean(f && f.on) });
 }
 
 async function hslots(req, res) {
@@ -903,6 +903,10 @@ async function hkevent(req, res) {
       await jset("kr:event", ev);
       await jset("kr:bets", []);
     }
+    if (b.action === "sellopen") {
+      await jset("flag:sell", { on: true });
+      return json(res, 200, { ok: true });
+    }
     if (b.action === "photo") {
       const photo = String(b.photo || "").trim();
       if (photo && !/^https?:\/\/\S{1,500}$/.test(photo) && !photo.startsWith("/")) return json(res, 400, { ok: false, error: "Фото: нужна ссылка http(s) или путь сайта" });
@@ -1012,12 +1016,12 @@ async function hkfinish(req, res) {
   const ev = await jget("kr:event");
   if (!ev) return json(res, 400, { ok: false, error: "Ивента нет" });
   if (s.uid !== ev.by && !isadmin(s.uid)) return json(res, 403, { ok: false, error: "Только инициатор или админ" });
-  if (ev.st === "done") return json(res, 200, { ok: true, winner: ev.winner || null, paid: ev.paid || 0, bankto: ev.bankto || "" });
+  if (ev.st === "done") return json(res, 200, { ok: true, winner: ev.winner || null, paid: ev.paid || 0 });
   if (Date.now() < ev.ends) return json(res, 400, { ok: false, error: "Ивент ещё идёт" });
   if (!await lock("kr")) return json(res, 429, { ok: false, error: "Подожди" });
   try {
     const cur = await jget("kr:event");
-    if (cur.st === "done") return json(res, 200, { ok: true, winner: cur.winner || null, paid: cur.paid || 0, bankto: cur.bankto || "" });
+    if (cur.st === "done") return json(res, 200, { ok: true, winner: cur.winner || null, paid: cur.paid || 0 });
     const bets = await jget("kr:bets") || [];
     if (bets.length === 0) {
       cur.st = "done";
@@ -1053,7 +1057,7 @@ async function hkfinish(req, res) {
     cur.paid = pot;
     cur.seedopen = cur.seed;
     await jset("kr:event", cur);
-    return json(res, 200, { ok: true, winner: cur.winner, paid: pot, queued, bankto: cur.bankto || "", seedopen: cur.seed, commit: cur.commit });
+    return json(res, 200, { ok: true, winner: cur.winner, paid: pot, queued, seedopen: cur.seed, commit: cur.commit });
   } finally {
     await unlock("kr");
   }
