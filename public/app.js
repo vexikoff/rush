@@ -80,13 +80,6 @@ function run(one) {
   running.add(one);
 }
 
-const ink = {
-  nav: null, back: null, seat: null, rim: null, clip: null, ready: false,
-  left: new Spring(0, 210, 21),
-  right: new Spring(0, 210, 21),
-  drip: new Spring(1, 170, 9)
-};
-
 function inknode(name, into, cls) {
   const made = document.createElementNS(SVG, name);
   if (cls) made.setAttribute("class", cls);
@@ -94,7 +87,45 @@ function inknode(name, into, cls) {
   return made;
 }
 
-function inkdraw() {
+const ink = {
+  on: false,
+  art: null, roof: null, hang: null,
+  back: null, seat: null, rim: null, clip: null, nav: null, ready: false,
+  W: 0, TOP: 0, ring: 22,
+  x: new Spring(0, 170, 14),
+  pull: new Spring(0, 130, 11),
+  fat: new Spring(0, 150, 9),
+  left: new Spring(0, 210, 21),
+  right: new Spring(0, 210, 21),
+  drip: new Spring(1, 170, 9)
+};
+
+function neck(cx, top, base, waist, cy, rx, ry) {
+  const s = cy - ry;
+  return "M" + (cx - base) + "," + top + "C" + (cx - base * 0.42) + "," + top + " " + (cx - waist) + "," + mix(top, s, 0.28) + " " + (cx - waist) + "," + mix(top, s, 0.72) +
+    "C" + (cx - waist) + "," + (s + ry * 0.12) + " " + (cx - rx) + "," + (cy - ry * 0.62) + " " + (cx - rx) + "," + cy + "A" + rx + "," + ry + " 0 0 0 " + (cx + rx) + "," + cy +
+    "C" + (cx + rx) + "," + (cy - ry * 0.62) + " " + (cx + waist) + "," + (s + ry * 0.12) + " " + (cx + waist) + "," + mix(top, s, 0.72) +
+    "C" + (cx + waist) + "," + mix(top, s, 0.28) + " " + (cx + base * 0.42) + "," + top + " " + (cx + base) + "," + top + "Z";
+}
+
+function oildraw() {
+  if (!ink.art) return;
+  const W = ink.W;
+  const at = ink.x.x;
+  const deep = 54;
+  const side = 34;
+  const rest = W - at;
+  const near = at < 260 ? deep : side;
+  const cy = ink.TOP - ink.ring + 8 + ink.pull.x;
+  ink.art.setAttribute("width", W);
+  ink.art.setAttribute("height", ink.TOP + 40);
+  ink.roof.setAttribute("d", "M0,0H" + W + "V" + side + "C" + (W - rest * 0.37) + "," + side + " " + (W - rest * 0.5) + "," + deep + " " + at + "," + deep +
+    "C" + at * 0.5 + "," + deep + " " + at * 0.37 + "," + near + " 0," + near + "Z");
+  ink.hang.setAttribute("d", cy - ink.ring > deep - 6 ? neck(at, deep - 5, 64, clamp(16 + ink.fat.x - Math.max(0, ink.pull.x) * 0.14, 6, 30), cy, ink.ring, ink.ring) :
+    "M" + (at - ink.ring) + "," + cy + "a" + ink.ring + "," + ink.ring + " 0 1 0 " + ink.ring * 2 + ",0a" + ink.ring + "," + ink.ring + " 0 1 0 " + -ink.ring * 2 + ",0Z");
+}
+
+function tabdraw() {
   if (!ink.back) return;
   const w = ink.right.x - ink.left.x;
   const rest = Math.max(1, ink.right.to - ink.left.to);
@@ -121,16 +152,53 @@ function inkdraw() {
 }
 
 function inkstep(dt) {
+  if (!ink.on) return false;
+  ink.x.step(dt);
+  ink.pull.step(dt);
+  ink.fat.step(dt);
   ink.left.step(dt);
   ink.right.step(dt);
   ink.drip.step(dt);
-  const busy = !ink.left.still(0.4) || !ink.right.still(0.4) || !ink.drip.still(0.01);
-  if (!busy) { ink.left.snap(); ink.right.snap(); ink.drip.snap(); }
-  inkdraw();
+  const busy = !ink.x.still(0.4) || !ink.pull.still(0.05) || !ink.fat.still(0.03) || !ink.left.still(0.4) || !ink.right.still(0.4) || !ink.drip.still(0.01);
+  if (!busy) { ink.x.snap(); ink.pull.snap(); ink.fat.snap(); ink.left.snap(); ink.right.snap(); ink.drip.snap(); }
+  oildraw();
+  tabdraw();
   return busy;
 }
 
+function inkmeasure() {
+  ink.W = document.documentElement.clientWidth;
+  const on = document.querySelector("#nav .tab.on");
+  if (!on) return;
+  const b = on.getBoundingClientRect();
+  ink.x.to = b.left + b.width / 2;
+  ink.TOP = b.top + window.scrollY;
+  if (!ink.ready || calm) {
+    ink.ready = true;
+    ink.x.snap();
+    ink.pull.snap();
+    ink.fat.snap();
+  }
+  oildraw();
+}
+
+function inkgoto() {
+  if (!ink.on) return;
+  const on = document.querySelector("#nav .tab.on");
+  if (!on) return;
+  const b = on.getBoundingClientRect();
+  const nx = b.left + b.width / 2;
+  const forward = nx > ink.x.to;
+  ink.x.to = nx;
+  ink.TOP = b.top + window.scrollY;
+  ink.x.k = forward ? 260 : 120;
+  ink.pull.v -= 80;
+  ink.fat.v += 30;
+  run(inkstep);
+}
+
 function inktabs(first) {
+  if (!ink.on || !ink.back) return;
   const now = $("nav");
   if (!now) { ink.nav = ink.back = null; return; }
   if (now !== ink.nav) {
@@ -168,14 +236,47 @@ function inktabs(first) {
     ink.ready = true;
     ink.left.snap();
     ink.right.snap();
-    inkdraw();
+    tabdraw();
     return;
   }
   ink.right.k = forward ? 340 : 150;
   ink.left.k = forward ? 150 : 340;
   ink.drip.v -= 7;
-  inkdraw();
+  tabdraw();
   run(inkstep);
+}
+
+function inkstart() {
+  if (ink.on) return;
+  ink.on = true;
+  const art = document.createElementNS(SVG, "svg");
+  art.setAttribute("class", "oil");
+  art.setAttribute("aria-hidden", "true");
+  document.body.prepend(art);
+  ink.art = art;
+  ink.roof = inknode("path", art, "oil-roof");
+  ink.hang = inknode("path", art, "oil-hang");
+  inkmeasure();
+  inktabs(true);
+  window.addEventListener("resize", inkresize);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(inkresize);
+}
+
+function inkresize() {
+  inkmeasure();
+  inktabs(true);
+}
+
+function inkstop() {
+  if (!ink.on) return;
+  ink.on = false;
+  window.removeEventListener("resize", inkresize);
+  if (ink.art) ink.art.remove();
+  if (ink.back) ink.back.remove();
+  ink.art = ink.roof = ink.hang = null;
+  ink.back = ink.seat = ink.rim = ink.clip = null;
+  ink.nav = null;
+  ink.ready = false;
 }
 
 function $(id) { return document.getElementById(id); }
@@ -183,10 +284,9 @@ function ico(n) { return icons[n] || ""; }
 function fmt(n) { return Number(n || 0).toLocaleString("ru-RU"); }
 
 function initials(name) {
-  const s = (name || "?").trim();
-  const first = s.split(/\s+/)[0];
-  const letters = first.match(/\p{L}/gu) || [s[0] || "?"];
-  return letters.slice(0, 1).join("").toUpperCase();
+  const s = String(name || "?").trim();
+  const m = s.match(/\p{L}/gu);
+  return (m && m[0] ? m[0] : s[0] || "?").toUpperCase();
 }
 
 function paint() {
@@ -381,7 +481,8 @@ function prefsload() {
   return {
     sp: num("mrspeed", 100, 25, 200),
     pr: num("mrspring", 50, 0, 100),
-    z: num("mrzoom", 100, 90, 115)
+    z: num("mrzoom", 100, 90, 115),
+    ink: localStorage.getItem("mrink") !== "0"
   };
 }
 
@@ -389,12 +490,26 @@ function prefsapply(p) {
   document.documentElement.style.setProperty("--anim", String(100 / p.sp));
   document.documentElement.style.setProperty("--pour", "cubic-bezier(.3," + (1 + p.pr / 40).toFixed(2) + ",.5,1)");
   document.body.style.zoom = String(p.z / 100);
+  document.body.dataset.ink = p.ink ? "1" : "0";
+  if (p.ink) inkstart();
+  else inkstop();
   $("speed").value = String(p.sp);
   $("spring").value = String(p.pr);
   $("zoom").value = String(p.z);
   $("speedv").textContent = p.sp + "%";
   $("springv").textContent = p.pr + "%";
   $("zoomv").textContent = p.z + "%";
+  $("inkt").setAttribute("aria-pressed", p.ink ? "true" : "false");
+}
+
+function playEnter(scope) {
+  if (calm) return;
+  scope.querySelectorAll(".card").forEach((el, i) => {
+    el.classList.remove("enter");
+    void el.offsetWidth;
+    el.style.animationDelay = (i * 80) + "ms";
+    el.classList.add("enter");
+  });
 }
 
 function otext(m) {
@@ -432,8 +547,7 @@ function avaColor(name) {
   let h = 0;
   const s = String(name || "x");
   for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
-  const hue = h % 360;
-  return "hsl(" + hue + " 45% 35%)";
+  return "hsl(" + (h % 360) + " 45% 35%)";
 }
 
 function renderava(host, ini, url) {
@@ -443,6 +557,7 @@ function renderava(host, ini, url) {
     img.src = url;
     img.alt = "";
     host.appendChild(img);
+    host.style.background = "";
   } else {
     const span = document.createElement("span");
     span.textContent = ini;
@@ -1059,7 +1174,10 @@ function showtab(name) {
   document.querySelectorAll("#nav .tab").forEach(el => {
     el.classList.toggle("on", el.getAttribute("data-tab") === name);
   });
+  inkmeasure();
+  inkgoto();
   inktabs(false);
+  playEnter($(name));
   if (name === "krunk" && st.me) kload();
 }
 
@@ -1321,7 +1439,13 @@ async function loadseq() {
   $("loadtext").textContent = phrases[phrases.length - 1];
   await new Promise(r => setTimeout(r, 650));
   $("load").classList.add("out");
-  setTimeout(() => { $("load").hidden = true; }, 400);
+  setTimeout(() => {
+    $("load").hidden = true;
+    playEnter(document);
+    inkmeasure();
+    oildraw();
+    inktabs(true);
+  }, 400);
 }
 
 function bindall() {
@@ -1390,6 +1514,13 @@ function bindall() {
     localStorage.setItem("mrzoom", String(p.z));
     prefsapply(p);
   });
+  $("inkt").addEventListener("click", () => {
+    const p = prefsload();
+    p.ink = !p.ink;
+    localStorage.setItem("mrink", p.ink ? "1" : "0");
+    prefsapply(p);
+    if (p.ink) { inkmeasure(); inktabs(true); }
+  });
   $("sdeal").addEventListener("click", deal);
   $("sagain").addEventListener("click", sreset);
   $("sverify").addEventListener("click", sver);
@@ -1406,8 +1537,6 @@ function bindall() {
   $("ksell").addEventListener("click", ksell);
   $("kfinish").addEventListener("click", kfinish);
   $("kmark").addEventListener("click", kmark);
-  window.addEventListener("resize", () => inktabs(true));
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => inktabs(true));
 }
 
 function init() {
@@ -1416,14 +1545,13 @@ function init() {
       $("load").classList.add("out");
       setTimeout(() => {
         $("load").hidden = true;
-        cancelAnimationFrame(mraf);
+        playEnter(document);
       }, 400);
     }
   }, 12000);
   paint();
   prefsapply(prefsload());
   morphgo();
-  inktabs(true);
   if (authchk()) return;
   bindall();
   sgrid(false);
