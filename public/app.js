@@ -20,6 +20,7 @@ const icons = {
   check: '<svg viewBox="0 0 24 24"><path d="M4 12l5 5L20 6"/></svg>',
   star: '<svg viewBox="0 0 24 24"><path d="M12 2l2.9 6.3 6.9.8-5.1 4.7 1.4 6.8-6.1-3.5-6.1 3.5 1.4-6.8L2.2 9.1l6.9-.8z"/></svg>',
   sq: '<svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="3"/></svg>',
+  circ: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/></svg>',
   drop: '<svg viewBox="0 0 24 24"><path d="M12 3c4 5 7 8 7 12a7 7 0 01-14 0c0-4 3-7 7-12z"/></svg>',
   gift: '<svg viewBox="0 0 24 24"><path d="M20 12v9H4v-9"/><path d="M2 7h20v5H2z"/><path d="M12 22V7"/><path d="M12 7c-2 0-4-1-4-3 0-1 1-2 2-2 2 0 2 3 2 5z"/><path d="M12 7c2 0 4-1 4-3 0-1-1-2-2-2-2 0-2 3-2 5z"/></svg>',
   shield: '<svg viewBox="0 0 24 24"><path d="M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6z"/><path d="M9 12l2 2 4-4"/></svg>'
@@ -66,6 +67,7 @@ let mang = 0;
 
 let sgl = null;
 let sgprog = null;
+let sgtx = null;
 let sgraf = 0;
 let sgt0 = 0;
 let sgmx = 0.5;
@@ -75,7 +77,6 @@ function $(id) { return document.getElementById(id); }
 function ico(n) { return icons[n] || ""; }
 function fmt(n) { return Number(n || 0).toLocaleString("ru-RU"); }
 function slopon() { return document.body.dataset.slop === "1"; }
-
 function cellico() { return slopon() ? "sq" : "drop"; }
 
 function paint() {
@@ -139,7 +140,35 @@ function sgvert() {
 }
 
 function sgfrag() {
-  return "precision mediump float;uniform vec2 r;uniform float t;uniform vec2 m;void main(){vec2 uv=(gl_FragCoord.xy-0.5*r)/r.y;float g=0.0;vec2 q=uv*vec2(2.2,2.2)+vec2(t*0.05,0.0);vec2 f=abs(fract(q)-0.5);float line=smoothstep(0.48,0.5,max(f.x,f.y));float w1=sin(uv.x*3.0+t*0.8)*0.12;float w2=sin(uv.x*7.0-t*1.3)*0.05;float d1=abs(uv.y-w1);float d2=abs(uv.y-0.35-w2);float d3=abs(uv.y+0.4+w1*0.6);float beam=smoothstep(0.02,0.0,d1)+smoothstep(0.015,0.0,d2)*0.7+smoothstep(0.015,0.0,d3)*0.5;float dm=length(uv-m+vec2(0.0,0.0));float glow=smoothstep(0.5,0.0,dm)*0.25;vec3 base=vec3(0.07,0.09,0.07);vec3 grid=vec3(0.29,0.42,0.29);vec3 rim=vec3(0.30,0.65,0.30);vec3 pink=vec3(0.94,0.56,0.51);vec3 c=base+grid*line*0.35+rim*beam*0.55+pink*smoothstep(0.012,0.0,d2)*0.5+rim*glow;gl_FragColor=vec4(c,1.0);}";
+  return "precision mediump float;uniform vec2 r;uniform float t;uniform vec2 m;uniform sampler2D tex;void main(){vec2 uv=gl_FragCoord.xy/r;vec2 asp=vec2(r.x/r.y,1.0);vec2 p=uv*asp;vec2 g=fract(p*11.0)-0.5;float line=smoothstep(0.46,0.5,max(abs(g.x),abs(g.y)));vec2 tuv=vec2(p.x*2.6,p.y*2.6+t*0.05);vec4 tx=texture2D(tex,tuv);vec2 cell=floor(tuv);float h=fract(sin(dot(cell,vec2(12.9898,78.233)))*43758.5453);float flick=step(0.5,fract(h+floor(t*1.5)*0.137));float letters=tx.a*flick;vec2 d=p-m*asp;float ripple=smoothstep(0.4,0.0,length(d));vec3 base=vec3(0.055,0.07,0.055);vec3 gridc=vec3(0.16,0.23,0.16);vec3 rimc=vec3(0.30,0.65,0.30);vec3 c=base+gridc*line*(0.55+ripple*0.9)+rimc*letters*0.45;gl_FragColor=vec4(c,1.0);}";
+}
+
+function sgtex(gl) {
+  const c = document.createElement("canvas");
+  c.width = 256;
+  c.height = 256;
+  const x = c.getContext("2d");
+  x.clearRect(0, 0, 256, 256);
+  const chars = "АБВГДЕЖЗИКЛМНОПРСТУФХЦЧШЩЭЮЯMRUSH0123456789";
+  x.font = "14px monospace";
+  x.textAlign = "center";
+  x.textBaseline = "middle";
+  x.fillStyle = "#ffffff";
+  for (let i = 0; i < 16; i++) {
+    for (let j = 0; j < 16; j++) {
+      if (Math.random() < 0.5) continue;
+      x.globalAlpha = 0.3 + Math.random() * 0.7;
+      x.fillText(chars[Math.floor(Math.random() * chars.length)], i * 16 + 8, j * 16 + 8);
+    }
+  }
+  const tex = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  return tex;
 }
 
 function sgstart() {
@@ -165,13 +194,11 @@ function sgstart() {
   const loc = gl.getAttribLocation(sgprog, "p");
   gl.enableVertexAttribArray(loc);
   gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-  t0sg();
+  sgtx = sgtex(gl);
+  gl.uniform1i(gl.getUniformLocation(sgprog, "tex"), 0);
+  sgt0 = performance.now();
   window.addEventListener("mousemove", sgmouse);
   sgraf = requestAnimationFrame(sgloop);
-}
-
-function t0sg() {
-  sgt0 = performance.now();
 }
 
 function sgmouse(e) {
@@ -190,9 +217,11 @@ function sgloop(ts) {
     sgl.viewport(0, 0, w, h);
   }
   const t = (ts - sgt0) / 1000;
+  sgl.activeTexture(sgl.TEXTURE0);
+  sgl.bindTexture(sgl.TEXTURE_2D, sgtx);
   sgl.uniform2f(sgl.getUniformLocation(sgprog, "r"), w, h);
   sgl.uniform1f(sgl.getUniformLocation(sgprog, "t"), t);
-  sgl.uniform2f(sgl.getUniformLocation(sgprog, "m"), (sgmx - 0.5) * 2 * (w / h) * 0.5, (sgmy - 0.5) * 1.0);
+  sgl.uniform2f(sgl.getUniformLocation(sgprog, "m"), sgmx, sgmy);
   sgl.drawArrays(sgl.TRIANGLES, 0, 3);
   sgraf = requestAnimationFrame(sgloop);
 }
@@ -202,6 +231,7 @@ function sgstop() {
   window.removeEventListener("mousemove", sgmouse);
   sgl = null;
   sgprog = null;
+  sgtx = null;
 }
 
 function mshape(kind, t) {
@@ -536,6 +566,17 @@ async function sellcheck() {
   }
 }
 
+function recell() {
+  document.querySelectorAll("#sgrid .cell").forEach(c => {
+    if (c.classList.contains("open") || c.classList.contains("hit")) return;
+    c.innerHTML = ico(cellico());
+  });
+  document.querySelectorAll("#mgrid .mcell").forEach(c => {
+    if (c.classList.contains("safe") || c.classList.contains("boom") || c.classList.contains("dim")) return;
+    c.innerHTML = ico(cellico());
+  });
+}
+
 function sgrid(armed) {
   const g = $("sgrid");
   g.innerHTML = "";
@@ -747,7 +788,7 @@ function mfin(r) {
       c.innerHTML = ico("check");
     } else {
       c.classList.add("dim");
-      c.innerHTML = ico("sq");
+      c.innerHTML = ico(slopon() ? "sq" : "circ");
     }
   });
   const mult = r.mult || 0;
@@ -1018,8 +1059,7 @@ function slopset(on) {
   document.body.dataset.slop = on ? "1" : "0";
   $("slopt").setAttribute("aria-pressed", on ? "true" : "false");
   localStorage.setItem("mrslop", on ? "1" : "0");
-  if (!st.sopen) sgrid(false);
-  if (!st.mlive) mgrid(false);
+  recell();
   morphgo();
   if (st.slast) $("srtext").textContent = otext(st.slast.mult);
   if (st.mlast) $("mrtext").textContent = otext(st.mlast.mult || 0);
@@ -1293,11 +1333,7 @@ async function loadseq() {
   $("loadtext").textContent = phrases[phrases.length - 1];
   await new Promise(r => setTimeout(r, 650));
   $("load").classList.add("out");
-  setTimeout(() => {
-    $("load").hidden = true;
-    cancelAnimationFrame(mraf);
-    if (!prefsload().sg) morphgo();
-  }, 400);
+  setTimeout(() => { $("load").hidden = true; }, 400);
 }
 
 function bindall() {
