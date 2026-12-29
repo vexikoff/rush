@@ -237,6 +237,20 @@ function picknum(data, keys) {
   return seen(data, 0);
 }
 
+function pickstr(data, keys) {
+  if (!data || typeof data !== "object") return null;
+  for (const k of keys) {
+    const v = data[k];
+    if (typeof v === "string" && v.length > 0) return v;
+    if (v && typeof v === "object") {
+      const s = pickstr(v, keys);
+      if (s) return s;
+    }
+  }
+  if (data.data && typeof data.data === "object") return pickstr(data.data, keys);
+  return null;
+}
+
 async function pushq(uid, amount) {
   const q = await jget("pq:" + uid) || { n: 0 };
   q.n += amount;
@@ -442,13 +456,13 @@ async function hme(req, res) {
   const lim = limits(rv.v);
   return json(res, 200, {
     ok: true,
-    user: s ? { id: s.uid, nick: s.nick } : null,
+    user: s ? { id: s.uid, nick: s.nick, avatar: s.avatar || null } : null,
     bal,
     queued,
     ...lim,
     oauth,
     kroauth,
-    krunk: kr ? { nick: kr.nick } : null,
+    krunk: kr ? { nick: kr.nick, avatar: kr.avatar || null } : null,
     admin: s ? isadmin(s.uid) : false
   });
 }
@@ -505,8 +519,9 @@ async function hcall(req, res) {
     const uid = u.id ?? u.sub ?? u.uid ?? ud.id;
     if (uid == null) return go(res, "/?err=profile");
     const nick = String(u.nickname ?? u.username ?? u.name ?? u.login ?? "Игрок").slice(0, 40);
+    const avatar = pickstr(u, ["avatar_url", "avatar", "photo_url", "photo", "picture"]) || null;
     const life = Math.min(Number(td.expires_in) > 0 ? Number(td.expires_in) * 1000 : 7 * 86400000, 7 * 86400000);
-    const payload = { uid: String(uid), nick, tok, exp: Date.now() + life };
+    const payload = { uid: String(uid), nick, avatar, tok, exp: Date.now() + life };
     if (app === "krunk") {
       setcookie(res, "krsess", seal(payload), life / 86400000, req.headers.host);
       return go(res, "/krunk");

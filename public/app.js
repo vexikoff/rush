@@ -14,12 +14,10 @@ const icons = {
   bomb: '<svg viewBox="0 0 24 24"><path d="M12 2l2 5 5-2-2 5 5 2-5 2 2 5-5-2-2 5-2-5-5 2 2-5-5-2 5-2-2-5 5 2z"/></svg>',
   chart: '<svg viewBox="0 0 24 24"><path d="M3 17l5-6 4 3 6-9"/><path d="M3 21h18"/></svg>',
   gear: '<svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="7" cy="18" r="2"/></svg>',
-  wallet: '<svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10h18"/><circle cx="16" cy="14" r="1.5"/></svg>',
   x: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>',
   user: '<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>',
   check: '<svg viewBox="0 0 24 24"><path d="M4 12l5 5L20 6"/></svg>',
   star: '<svg viewBox="0 0 24 24"><path d="M12 2l2.9 6.3 6.9.8-5.1 4.7 1.4 6.8-6.1-3.5-6.1 3.5 1.4-6.8L2.2 9.1l6.9-.8z"/></svg>',
-  sq: '<svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="3"/></svg>',
   circ: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/></svg>',
   drop: '<svg viewBox="0 0 24 24"><path d="M12 3c4 5 7 8 7 12a7 7 0 01-14 0c0-4 3-7 7-12z"/></svg>',
   gift: '<svg viewBox="0 0 24 24"><path d="M20 12v9H4v-9"/><path d="M2 7h20v5H2z"/><path d="M12 22V7"/><path d="M12 7c-2 0-4-1-4-3 0-1 1-2 2-2 2 0 2 3 2 5z"/><path d="M12 7c2 0 4-1 4-3 0-1-1-2-2-2-2 0-2 3-2 5z"/></svg>',
@@ -35,17 +33,6 @@ const texts = {
   "1.5": "Margy удивлён",
   "2": "ЖИРНЫЙ СРУШ",
   "2.5": "Ты выиграл. Мы в шоке"
-};
-
-const slops = {
-  "0": "Кружочки не хотят",
-  "0.5": "Ну хоть кружочек",
-  "0.7": "Почти как слопплата",
-  "1": "Возврат. Кружочки довольны",
-  "1.2": "Ты в плюсе, но не радуйся",
-  "1.5": "Слоп удивлён",
-  "2": "ЖИРНЫЙ СЛОП",
-  "2.5": "Ты выиграл. Слоп в шоке"
 };
 
 const phrases = [
@@ -64,11 +51,10 @@ let mphase = 0;
 let mprev = 0;
 let mang = 0;
 
-const SVGNS = "http://www.w3.org/2000/svg";
+const SVG = "http://www.w3.org/2000/svg";
 const calm = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-function clamp(x, a, b) { return Math.max(a, Math.min(b, x)); }
-function mix(a, b, t) { return a + (b - a) * t; }
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const mix = (a, b, t) => a + (b - a) * t;
 
 class Spring {
   constructor(x, k, c) { this.x = this.to = x; this.v = 0; this.k = k; this.c = c; }
@@ -94,57 +80,33 @@ function run(one) {
   running.add(one);
 }
 
-function node(name, into, cls) {
-  const made = document.createElementNS(SVGNS, name);
+const ink = {
+  nav: null, back: null, seat: null, rim: null, clip: null, ready: false,
+  left: new Spring(0, 210, 21),
+  right: new Spring(0, 210, 21),
+  drip: new Spring(1, 170, 9)
+};
+
+function inknode(name, into, cls) {
+  const made = document.createElementNS(SVG, name);
   if (cls) made.setAttribute("class", cls);
   into.appendChild(made);
   return made;
 }
 
-const ink = { on: false, oil: null, roof: null, hang: null, back: null, seat: null, rim: null, clip: null, nav: null, ready: false, face: false, cy: 96 };
-let pull = null, fat = null, dipx = null, tleft = null, tright = null, tdrip = null;
-let waspull = 0;
-
-function neck(cx, top, base, waist, cy, rx, ry) {
-  const s = cy - ry;
-  return "M" + (cx - base) + "," + top + "C" + (cx - base * 0.42) + "," + top + " " + (cx - waist) + "," + mix(top, s, 0.28) + " " + (cx - waist) + "," + mix(top, s, 0.72) +
-    "C" + (cx - waist) + "," + (s + ry * 0.12) + " " + (cx - rx) + "," + (cy - ry * 0.62) + " " + (cx - rx) + "," + cy + "A" + rx + "," + ry + " 0 0 0 " + (cx + rx) + "," + cy +
-    "C" + (cx + rx) + "," + (cy - ry * 0.62) + " " + (cx + waist) + "," + (s + ry * 0.12) + " " + (cx + waist) + "," + mix(top, s, 0.72) +
-    "C" + (cx + waist) + "," + mix(top, s, 0.28) + " " + (cx + base * 0.42) + "," + top + " " + (cx + base) + "," + top + "Z";
-}
-
-function oildraw() {
-  if (!ink.oil) return;
-  const W = document.documentElement.clientWidth;
-  const at = dipx.x;
-  const deep = ink.face ? 52 : 44;
-  const side = 34;
-  const rest = W - at;
-  const near = at < 260 ? deep : side;
-  ink.oil.setAttribute("width", W);
-  ink.oil.setAttribute("height", 170);
-  ink.roof.setAttribute("d", "M0,0H" + W + "V" + side + "C" + (W - rest * 0.37) + "," + side + " " + (W - rest * 0.5) + "," + deep + " " + at + "," + deep +
-    "C" + at * 0.5 + "," + deep + " " + at * 0.37 + "," + near + " 0," + near + "Z");
-  if (!ink.face) { ink.hang.setAttribute("d", ""); return; }
-  const cy = ink.cy + pull.x;
-  const ring = 20;
-  ink.hang.setAttribute("d", cy - ring > deep - 6 ? neck(at, deep - 5, 64, clamp(16 + fat.x - Math.max(0, pull.x) * 0.14, 6, 30), cy, ring, ring) :
-    "M" + (at - ring) + "," + cy + "a" + ring + "," + ring + " 0 1 0 " + ring * 2 + ",0a" + ring + "," + ring + " 0 1 0 " + -ring * 2 + ",0Z");
-}
-
-function tabdraw() {
+function inkdraw() {
   if (!ink.back) return;
-  const w = tright.x - tleft.x;
-  const rest = Math.max(1, tright.to - tleft.to);
+  const w = ink.right.x - ink.left.x;
+  const rest = Math.max(1, ink.right.to - ink.left.to);
   const h = 42 * clamp(1 - (w - rest) / rest * 0.22, 0.7, 1.06);
   if (w < 8) return;
-  const cx = (tleft.x + tright.x) / 2;
+  const cx = (ink.left.x + ink.right.x) / 2;
   const cy = 23.5;
   const r = Math.min(h, w) / 2;
   const l = cx - w / 2;
   const q = cx + w / 2;
   const top = cy - h / 2;
-  const low = cy + h / 2 + 3.5 * clamp(tdrip.x, -0.6, 2.6);
+  const low = cy + h / 2 + 3.5 * clamp(ink.drip.x, -0.6, 2.6);
   const reach = Math.max(w * 0.5 - r * 1.16, w * 0.16);
   const side = cy + (low - cy) * 0.64;
   const under = "C" + q + "," + side + " " + (cx + reach) + "," + low + " " + cx + "," + low + "C" + (cx - reach) + "," + low + " " + l + "," + side + " " + l + "," + cy;
@@ -159,133 +121,73 @@ function tabdraw() {
 }
 
 function inkstep(dt) {
-  dipx.step(dt);
-  pull.step(dt);
-  const dv = clamp((waspull - pull.x) * 1.6, -26, 26);
-  waspull = pull.x;
-  fat.v += dv;
-  fat.step(dt);
-  tleft.step(dt);
-  tright.step(dt);
-  tdrip.step(dt);
-  const busy = !dipx.still(0.5) || !pull.still(0.05) || !fat.still(0.03) || !tleft.still(0.4) || !tright.still(0.4) || !tdrip.still(0.01);
-  if (!busy) { dipx.snap(); pull.snap(); fat.snap(); tleft.snap(); tright.snap(); tdrip.snap(); }
-  oildraw();
-  tabdraw();
+  ink.left.step(dt);
+  ink.right.step(dt);
+  ink.drip.step(dt);
+  const busy = !ink.left.still(0.4) || !ink.right.still(0.4) || !ink.drip.still(0.01);
+  if (!busy) { ink.left.snap(); ink.right.snap(); ink.drip.snap(); }
+  inkdraw();
   return busy;
 }
 
-function inkmove(e) {
-  if (!ink.on) return;
-  dipx.to = e.clientX;
-  if (e.clientY < 340) {
-    ink.face = true;
-    ink.cy = 86 + e.clientY * 0.10;
-    pull.to = clamp((e.clientY - 160) * 0.10, -4, 20);
-  } else {
-    ink.face = false;
-    pull.to = 0;
+function inktabs(first) {
+  const now = $("nav");
+  if (!now) { ink.nav = ink.back = null; return; }
+  if (now !== ink.nav) {
+    const scroll = ink.nav ? ink.nav.scrollLeft : 0;
+    ink.nav = now;
+    const back = document.createElementNS(SVG, "svg");
+    back.setAttribute("class", "tabdrop");
+    back.setAttribute("aria-hidden", "true");
+    const defs = inknode("defs", back);
+    const cp = inknode("clipPath", defs);
+    cp.id = "tabdropclip";
+    ink.clip = inknode("path", cp);
+    ink.seat = inknode("path", back, "drop-body");
+    const g = inknode("g", back);
+    g.setAttribute("clip-path", "url(#tabdropclip)");
+    ink.rim = inknode("path", g, "drop-rim");
+    now.prepend(back);
+    ink.back = back;
+    now.scrollLeft = scroll;
   }
-  run(inkstep);
-}
-
-function inkleave() {
-  ink.face = false;
-  pull.to = 0;
-  run(inkstep);
-}
-
-function tabs(first) {
-  if (!ink.on || !ink.back) return;
-  const nav = $("nav");
-  const on = nav.querySelector(".tab.on");
+  const on = now.querySelector(".tab.on");
   if (!on) return;
-  ink.back.setAttribute("width", nav.scrollWidth);
+  ink.back.setAttribute("width", now.scrollWidth);
   ink.back.setAttribute("height", 52);
   const l = on.offsetLeft;
   const r = l + on.offsetWidth;
-  const forward = r > tright.to;
-  tleft.to = l;
-  tright.to = r;
-  const over = r - nav.clientWidth + 16;
+  const forward = r > ink.right.to;
+  ink.left.to = l;
+  ink.right.to = r;
+  const over = r - now.clientWidth + 16;
   const under = l - 16;
-  if (nav.scrollLeft < over) nav.scrollLeft = over;
-  if (nav.scrollLeft > under) nav.scrollLeft = under;
+  if (now.scrollLeft < over) now.scrollLeft = over;
+  if (now.scrollLeft > under) now.scrollLeft = under;
   if (!ink.ready || first || calm) {
     ink.ready = true;
-    tleft.snap();
-    tright.snap();
-    tabdraw();
+    ink.left.snap();
+    ink.right.snap();
+    inkdraw();
     return;
   }
-  tright.k = forward ? 340 : 150;
-  tleft.k = forward ? 150 : 340;
-  tdrip.v -= 7;
-  tabdraw();
+  ink.right.k = forward ? 340 : 150;
+  ink.left.k = forward ? 150 : 340;
+  ink.drip.v -= 7;
+  inkdraw();
   run(inkstep);
-}
-
-function inkresize() {
-  oildraw();
-  tabs(true);
-}
-
-function inkstart() {
-  if (ink.on) return;
-  ink.on = true;
-  pull = new Spring(0, 130, 11);
-  fat = new Spring(0, 150, 9);
-  dipx = new Spring(window.innerWidth / 2, 170, 14);
-  tleft = new Spring(0, 210, 21);
-  tright = new Spring(0, 210, 21);
-  tdrip = new Spring(1, 170, 9);
-  waspull = 0;
-  const art = document.createElementNS(SVGNS, "svg");
-  art.setAttribute("class", "oil");
-  art.setAttribute("aria-hidden", "true");
-  document.body.prepend(art);
-  ink.oil = art;
-  ink.roof = node("path", art, "oil-roof");
-  ink.hang = node("path", art, "oil-hang");
-  const nav = $("nav");
-  const back = document.createElementNS(SVGNS, "svg");
-  back.setAttribute("class", "tabdrop");
-  back.setAttribute("aria-hidden", "true");
-  const defs = node("defs", back);
-  const cp = node("clipPath", defs);
-  cp.id = "tabdropclip";
-  ink.clip = node("path", cp);
-  ink.seat = node("path", back, "drop-body");
-  const g = node("g", back);
-  g.setAttribute("clip-path", "url(#tabdropclip)");
-  ink.rim = node("path", g, "drop-rim");
-  nav.prepend(back);
-  ink.back = back;
-  window.addEventListener("pointermove", inkmove);
-  document.documentElement.addEventListener("pointerleave", inkleave);
-  window.addEventListener("resize", inkresize);
-  oildraw();
-  tabs(true);
-}
-
-function inkstop() {
-  if (!ink.on) return;
-  ink.on = false;
-  running.clear();
-  window.removeEventListener("pointermove", inkmove);
-  document.documentElement.removeEventListener("pointerleave", inkleave);
-  window.removeEventListener("resize", inkresize);
-  if (ink.oil) ink.oil.remove();
-  if (ink.back) ink.back.remove();
-  ink.oil = ink.roof = ink.hang = ink.back = ink.seat = ink.rim = ink.clip = null;
-  ink.ready = false;
-  ink.face = false;
 }
 
 function $(id) { return document.getElementById(id); }
 function ico(n) { return icons[n] || ""; }
 function fmt(n) { return Number(n || 0).toLocaleString("ru-RU"); }
-function slopon() { return document.body.dataset.slop === "1"; }
+
+function initials(name) {
+  const s = (name || "?").trim();
+  const first = s.split(/\s+/)[0];
+  const letters = first.match(/\p{L}/gu) || [s[0] || "?"];
+  return letters.slice(0, 1).join("").toUpperCase();
+}
 
 function paint() {
   document.querySelectorAll("[data-ico]").forEach(el => { el.innerHTML = ico(el.getAttribute("data-ico")); });
@@ -337,7 +239,7 @@ function toast(msg, err) {
   setTimeout(() => {
     t.classList.add("out");
     setTimeout(() => t.remove(), 350);
-  }, 4200);
+  }, 3400);
 }
 
 function openm(id) { $(id).hidden = false; }
@@ -400,30 +302,10 @@ function rpent() {
   return rpoly(pts, 11);
 }
 
-function rsq() {
-  return rpoly([[-28, -28], [28, -28], [28, 28], [-28, 28]], 10);
-}
-
-function rsq2() {
-  return rpoly([[-18, -18], [18, -18], [18, 18], [-18, 18]], 6);
-}
-
-function rdia() {
-  return rpoly([[0, -34], [34, 0], [0, 34], [-34, 0]], 10);
-}
-
-function rbar() {
-  return rpoly([[-36, -14], [36, -14], [36, 14], [-36, 14]], 12);
-}
-
 function mpts(kind) {
   let d = null;
   if (kind === "pill") d = rpill();
   if (kind === "pent") d = rpent();
-  if (kind === "sq") d = rsq();
-  if (kind === "sq2") d = rsq2();
-  if (kind === "dia") d = rdia();
-  if (kind === "bar") d = rbar();
   if (d) {
     const t = $("mtmp");
     t.setAttribute("d", d);
@@ -491,27 +373,6 @@ function morphgo() {
   mraf = requestAnimationFrame(mloop);
 }
 
-function rshape() {
-  const kinds = ["sq", "dia", "bar", "pent", "burst", "cookie4", "sunny", "oval"];
-  const k = kinds[Math.floor(Math.random() * kinds.length)];
-  let d = null;
-  if (k === "sq") d = rsq();
-  else if (k === "dia") d = rdia();
-  else if (k === "bar") d = rbar();
-  else if (k === "pent") d = rpent();
-  else if (k === "sq2") d = rsq2();
-  if (!d) {
-    const pts = [];
-    for (let i = 0; i < 96; i++) {
-      const p = mshape(k, i / 96 * Math.PI * 2);
-      pts.push((i ? "L" : "M") + (50 + p[0]).toFixed(1) + " " + (50 + p[1]).toFixed(1));
-    }
-    d = pts.join("") + "Z";
-  }
-  const rot = Math.floor(Math.random() * 24) * 15;
-  return '<svg viewBox="0 0 100 100" aria-hidden="true"><path d="' + d + '" fill="currentColor" transform="rotate(' + rot + ' 50 50)"/></svg>';
-}
-
 function prefsload() {
   const num = (v, d, lo, hi) => {
     const n = Number(localStorage.getItem(v));
@@ -520,8 +381,7 @@ function prefsload() {
   return {
     sp: num("mrspeed", 100, 25, 200),
     pr: num("mrspring", 50, 0, 100),
-    z: num("mrzoom", 100, 90, 115),
-    ink: localStorage.getItem("mrink") === "1"
+    z: num("mrzoom", 100, 90, 115)
   };
 }
 
@@ -529,40 +389,24 @@ function prefsapply(p) {
   document.documentElement.style.setProperty("--anim", String(100 / p.sp));
   document.documentElement.style.setProperty("--pour", "cubic-bezier(.3," + (1 + p.pr / 40).toFixed(2) + ",.5,1)");
   document.body.style.zoom = String(p.z / 100);
-  document.body.dataset.ink = p.ink ? "1" : "0";
-  if (p.ink) inkstart();
-  else inkstop();
   $("speed").value = String(p.sp);
   $("spring").value = String(p.pr);
   $("zoom").value = String(p.z);
   $("speedv").textContent = p.sp + "%";
   $("springv").textContent = p.pr + "%";
   $("zoomv").textContent = p.z + "%";
-  $("inkt").setAttribute("aria-pressed", p.ink ? "true" : "false");
-}
-
-function playEnter(scope) {
-  if (calm) return;
-  const els = scope.querySelectorAll(".card");
-  els.forEach((el, i) => {
-    el.classList.remove("enter");
-    void el.offsetWidth;
-    el.style.animationDelay = (i * 80) + "ms";
-    el.classList.add("enter");
-  });
 }
 
 function otext(m) {
-  const map = slopon() ? slops : texts;
   const k = String(m);
-  if (map[k]) return map[k];
-  if (m <= 0) return map["0"];
-  if (m < 1) return map["0.5"];
-  if (m < 1.2) return map["0.7"];
-  if (m < 1.5) return map["1.2"];
-  if (m < 2) return map["1.5"];
-  if (m < 2.5) return map["2"];
-  return map["2.5"];
+  if (texts[k]) return texts[k];
+  if (m <= 0) return texts["0"];
+  if (m < 1) return texts["0.5"];
+  if (m < 1.2) return texts["0.7"];
+  if (m < 1.5) return texts["1.2"];
+  if (m < 2) return texts["1.5"];
+  if (m < 2.5) return texts["2"];
+  return texts["2.5"];
 }
 
 function smult(u) {
@@ -582,6 +426,29 @@ function cpoint(u, v) {
   if (u < 0.97) return Math.round((1.01 + 0.59 * v) * 100) / 100;
   if (u < 0.99) return Math.round((1.61 + 0.79 * v) * 100) / 100;
   return Math.round((2.41 + 1.19 * v) * 100) / 100;
+}
+
+function avaColor(name) {
+  let h = 0;
+  const s = String(name || "x");
+  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+  const hue = h % 360;
+  return "hsl(" + hue + " 45% 35%)";
+}
+
+function renderava(host, ini, url) {
+  host.innerHTML = "";
+  if (url) {
+    const img = document.createElement("img");
+    img.src = url;
+    img.alt = "";
+    host.appendChild(img);
+  } else {
+    const span = document.createElement("span");
+    span.textContent = ini;
+    host.appendChild(span);
+    host.style.background = avaColor(ini);
+  }
 }
 
 function renderbal() {
@@ -633,10 +500,12 @@ function renderme() {
   if (!m) return;
   $("loginbtn").hidden = Boolean(m.user);
   $("pbtn").hidden = !m.user;
-  $("invbtn").hidden = !m.user;
   if (m.user) {
     $("pnick").textContent = m.user.nick;
-    $("pid").textContent = m.user.id;
+    $("pid").textContent = "ID " + m.user.id;
+    const ini = initials(m.user.nick);
+    renderava($("pava"), ini, m.user.avatar);
+    renderava($("pavaBig"), ini, m.user.avatar);
   }
   $("sbet").max = String(m.maxbet);
   $("mbet").max = String(m.maxbet);
@@ -706,17 +575,6 @@ async function sellcheck() {
   }
 }
 
-function recell() {
-  document.querySelectorAll("#sgrid .cell").forEach(c => {
-    if (c.classList.contains("open") || c.classList.contains("hit")) return;
-    c.innerHTML = slopon() ? rshape() : ico("drop");
-  });
-  document.querySelectorAll("#mgrid .mcell").forEach(c => {
-    if (c.classList.contains("safe") || c.classList.contains("boom") || c.classList.contains("dim")) return;
-    c.innerHTML = slopon() ? rshape() : ico("drop");
-  });
-}
-
 function sgrid(armed) {
   const g = $("sgrid");
   g.innerHTML = "";
@@ -725,7 +583,7 @@ function sgrid(armed) {
     c.type = "button";
     c.className = "cell";
     c.disabled = !armed;
-    c.innerHTML = slopon() ? rshape() : ico("drop");
+    c.innerHTML = ico("drop");
     c.setAttribute("aria-label", "Карточка " + (i + 1));
     c.addEventListener("click", () => spin(i));
     g.appendChild(c);
@@ -830,7 +688,7 @@ function mgrid(armed) {
     c.type = "button";
     c.className = "mcell";
     c.disabled = !armed;
-    c.innerHTML = slopon() ? rshape() : ico("drop");
+    c.innerHTML = ico("drop");
     c.setAttribute("aria-label", "Клетка " + (i + 1));
     c.addEventListener("click", () => mclick(i));
     g.appendChild(c);
@@ -928,7 +786,7 @@ function mfin(r) {
       c.innerHTML = ico("check");
     } else {
       c.classList.add("dim");
-      c.innerHTML = slopon() ? rshape() : ico("circ");
+      c.innerHTML = ico("circ");
     }
   });
   const mult = r.mult || 0;
@@ -1195,24 +1053,13 @@ async function dout() {
   } catch (e) { toast(e.message, true); }
 }
 
-function slopset(on) {
-  document.body.dataset.slop = on ? "1" : "0";
-  $("slopt").setAttribute("aria-pressed", on ? "true" : "false");
-  localStorage.setItem("mrslop", on ? "1" : "0");
-  recell();
-  if (st.slast) $("srtext").textContent = otext(st.slast.mult);
-  if (st.mlast) $("mrtext").textContent = otext(st.mlast.mult || 0);
-  if (st.clast) $("crtext").textContent = otext(st.clast.won ? st.clast.mult : 0);
-}
-
 function showtab(name) {
   st.tab = name;
   ["slots", "mines", "crash", "krunk"].forEach(t => { $(t).hidden = t !== name; });
   document.querySelectorAll("#nav .tab").forEach(el => {
     el.classList.toggle("on", el.getAttribute("data-tab") === name);
   });
-  tabs(false);
-  playEnter($(name));
+  inktabs(false);
   if (name === "krunk" && st.me) kload();
 }
 
@@ -1474,10 +1321,7 @@ async function loadseq() {
   $("loadtext").textContent = phrases[phrases.length - 1];
   await new Promise(r => setTimeout(r, 650));
   $("load").classList.add("out");
-  setTimeout(() => {
-    $("load").hidden = true;
-    playEnter(document);
-  }, 400);
+  setTimeout(() => { $("load").hidden = true; }, 400);
 }
 
 function bindall() {
@@ -1485,11 +1329,10 @@ function bindall() {
   logo.addEventListener("error", () => { logo.hidden = true; });
   if (logo.complete && logo.naturalWidth === 0) logo.hidden = true;
   $("balchip").addEventListener("click", () => { openm("walletm"); wrefresh(); });
-  $("walbtn").addEventListener("click", () => { openm("walletm"); wrefresh(); });
   $("setbtn").addEventListener("click", () => openm("setm"));
   $("polbtn").addEventListener("click", () => openm("policym"));
   $("pbtn").addEventListener("click", () => { openm("profilem"); wrefresh(); });
-  $("invbtn").addEventListener("click", () => { openm("invm"); invload(); });
+  $("invopen").addEventListener("click", () => { closem("profilem"); openm("invm"); invload(); });
   $("pclose").addEventListener("click", () => closem("profilem"));
   $("invclose").addEventListener("click", () => closem("invm"));
   $("prefresh").addEventListener("click", wrefresh);
@@ -1547,12 +1390,6 @@ function bindall() {
     localStorage.setItem("mrzoom", String(p.z));
     prefsapply(p);
   });
-  $("inkt").addEventListener("click", () => {
-    const p = prefsload();
-    p.ink = !p.ink;
-    localStorage.setItem("mrink", p.ink ? "1" : "0");
-    prefsapply(p);
-  });
   $("sdeal").addEventListener("click", deal);
   $("sagain").addEventListener("click", sreset);
   $("sverify").addEventListener("click", sver);
@@ -1563,13 +1400,14 @@ function bindall() {
   $("ccash").addEventListener("click", ccash);
   $("cverify").addEventListener("click", cver);
   $("wrefresh").addEventListener("click", wrefresh);
-  $("slopt").addEventListener("click", () => slopset(document.body.dataset.slop !== "1"));
   $("kbetbtn").addEventListener("click", kbet);
   $("ksave").addEventListener("click", ksave);
   $("kpicbtn").addEventListener("click", kpic);
   $("ksell").addEventListener("click", ksell);
   $("kfinish").addEventListener("click", kfinish);
   $("kmark").addEventListener("click", kmark);
+  window.addEventListener("resize", () => inktabs(true));
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => inktabs(true));
 }
 
 function init() {
@@ -1578,15 +1416,15 @@ function init() {
       $("load").classList.add("out");
       setTimeout(() => {
         $("load").hidden = true;
-        playEnter(document);
+        cancelAnimationFrame(mraf);
       }, 400);
     }
   }, 12000);
   paint();
   prefsapply(prefsload());
   morphgo();
+  inktabs(true);
   if (authchk()) return;
-  slopset(localStorage.getItem("mrslop") === "1");
   bindall();
   sgrid(false);
   mgrid(false);

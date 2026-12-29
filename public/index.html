@@ -13,7 +13,7 @@
 <link rel="stylesheet" href="/styles.css">
 <script defer src="/app.js"></script>
 </head>
-<body data-slop="0" data-ink="0">
+<body>
 <div id="load">
   <div class="loadbox">
     <div class="morphbox">
@@ -32,10 +32,8 @@
   </a>
   <div class="hspace"></div>
   <button id="balchip" class="chip" type="button" title="Кошелёк"><b id="bal">0</b></button>
-  <button id="walbtn" class="ibtn" type="button" title="Кошелёк" aria-label="Кошелёк"><span data-ico="wallet"></span></button>
-  <button id="invbtn" class="ibtn" type="button" title="Инвентарь" aria-label="Инвентарь" hidden><span data-ico="gift"></span></button>
   <button id="setbtn" class="ibtn" type="button" title="Настройки" aria-label="Настройки"><span data-ico="gear"></span></button>
-  <button id="pbtn" class="ibtn" type="button" title="Профиль" aria-label="Профиль" hidden><span data-ico="user"></span></button>
+  <button id="pbtn" class="avabtn" type="button" title="Профиль" aria-label="Профиль" hidden><span id="pava" class="ava"><span id="pini"></span></span></button>
   <button id="loginbtn" class="btn sm" type="button">Войти</button>
 </header>
 <nav class="bar tabs" id="nav" aria-label="Игры">
@@ -94,7 +92,7 @@
         <span class="pico bad"><span data-ico="bomb"></span></span>
         <div class="ptitle">
           <h2>Убийственное количество</h2>
-          <div class="deco"><span class="dt">4 мины на старте. После каждого безопасного клика плюс одна мина. Кликай, пока есть безопасные клетки.</span><span class="ds"><span data-ico="circ"></span><span data-ico="star"></span><span data-ico="hex"></span><span data-ico="circ"></span></span></div>
+          <div class="deco"><span class="dt">4 мины на старте. После каждого безопасного клика плюс одна мина. Кликай, пока есть безопасные клетки.</span><span class="ds"><span data-ico="star"></span><span data-ico="circ"></span><span data-ico="hex"></span><span data-ico="star"></span></span></div>
         </div>
       </div>
       <div class="controls">
@@ -260,10 +258,16 @@
 <div id="profilem" class="veil" hidden>
   <div class="sheet" role="dialog" aria-modal="true" aria-label="Профиль">
     <div class="shead"><h2>Профиль</h2><button id="pclose" class="ibtn" type="button" aria-label="Закрыть"><span data-ico="x"></span></button></div>
-    <div class="wrows">
-      <div class="wrow"><span>Ник</span><b id="pnick">—</b></div>
-      <div class="wrow"><span>Margy ID</span><b id="pid">—</b></div>
-      <div class="wrow"><span>Margy Coins</span><b id="pmargy">—</b></div>
+    <div class="profile-hero">
+      <div class="profile-ava" id="pavaBig"><span id="piniBig"></span></div>
+      <div class="profile-body">
+        <h3 id="pnick"></h3>
+        <div class="profile-id" id="pid"></div>
+        <div class="profile-coins"><span>Margy Coins</span><b id="pmargy">—</b></div>
+      </div>
+    </div>
+    <div class="invbtn-row">
+      <button id="invopen" class="btn" type="button"><span data-ico="gift"></span>Инвентарь Krunk</button>
     </div>
     <div class="krow">
       <button id="prefresh" class="btn sm" type="button">Обновить</button>
@@ -280,20 +284,6 @@
 <div id="setm" class="veil" hidden>
   <div class="sheet" role="dialog" aria-modal="true" aria-label="Настройки">
     <div class="shead"><h2>Настройки</h2><button id="setclose" class="ibtn" type="button" aria-label="Закрыть"><span data-ico="x"></span></button></div>
-    <div class="setrow">
-      <div class="settext">
-        <b>Материал слоп</b>
-        <p class="msg">Случайные фигуры вместо каплей, волны вместо линий.</p>
-      </div>
-      <button id="slopt" class="switch" type="button" aria-pressed="false" aria-label="Материал слоп"><span class="knob"></span></button>
-    </div>
-    <div class="setrow">
-      <div class="settext">
-        <b>Чернила</b>
-        <p class="msg">Жидкая поверхность сверху и капля под активной вкладкой, как в Margy ID.</p>
-      </div>
-      <button id="inkt" class="switch" type="button" aria-pressed="false" aria-label="Чернила"><span class="knob"></span></button>
-    </div>
     <div class="setrow">
       <div class="settext"><b>Скорость анимаций</b></div>
       <b id="speedv" class="setval">100%</b>
