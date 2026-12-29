@@ -5,7 +5,7 @@
   "description": "Margy Rush: rofl casino on Margy Coins. Static frontend plus serverless api on Vercel.",
   "type": "module",
   "engines": {
-    "node": "22.x"
+    "node": "26.x"
   },
   "scripts": {
     "dev": "vercel dev",
