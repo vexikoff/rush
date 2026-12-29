@@ -13,8 +13,7 @@
 <link rel="stylesheet" href="/styles.css">
 <script defer src="/app.js"></script>
 </head>
-<body data-slop="0" data-sg="0">
-<canvas id="sg" hidden></canvas>
+<body data-slop="0" data-ink="0">
 <div id="load">
   <div class="loadbox">
     <div class="morphbox">
@@ -52,7 +51,7 @@
         <span class="pico"><span data-ico="grid"></span></span>
         <div class="ptitle">
           <h2>Ну типа карточки</h2>
-          <div class="deco"><span class="dt">Сетка 6×6. Выбери одну карточку. После хода покажем все, чтобы ты пожалел.</span><span class="ds"><span data-ico="sq"></span><span data-ico="sq"></span><span data-ico="sq"></span><span data-ico="sq"></span></span></div>
+          <div class="deco"><span class="dt">Сетка 6×6. Выбери одну карточку. После хода покажем все, чтобы ты пожалел.</span><span class="ds"><span data-ico="circ"></span><span data-ico="star"></span><span data-ico="hex"></span><span data-ico="circ"></span></span></div>
         </div>
         <span class="chip mini">RTP 86%</span>
       </div>
@@ -95,7 +94,7 @@
         <span class="pico bad"><span data-ico="bomb"></span></span>
         <div class="ptitle">
           <h2>Убийственное количество</h2>
-          <div class="deco"><span class="dt">4 мины на старте. После каждого безопасного клика плюс одна мина. Кликай, пока есть безопасные клетки.</span><span class="ds"><span data-ico="sq"></span><span data-ico="sq"></span><span data-ico="sq"></span><span data-ico="sq"></span></span></div>
+          <div class="deco"><span class="dt">4 мины на старте. После каждого безопасного клика плюс одна мина. Кликай, пока есть безопасные клетки.</span><span class="ds"><span data-ico="circ"></span><span data-ico="star"></span><span data-ico="hex"></span><span data-ico="circ"></span></span></div>
         </div>
       </div>
       <div class="controls">
@@ -142,7 +141,7 @@
         <span class="pico warn"><span data-ico="chart"></span></span>
         <div class="ptitle">
           <h2>Упади, обанкроться, выйди</h2>
-          <div class="deco"><span class="dt">Множитель растёт с нуля. Жми Забрать, пока не поздно.</span><span class="ds"><span data-ico="sq"></span><span data-ico="sq"></span><span data-ico="sq"></span><span data-ico="sq"></span></span></div>
+          <div class="deco"><span class="dt">Множитель растёт с нуля. Жми Забрать, пока не поздно.</span><span class="ds"><span data-ico="hex"></span><span data-ico="star"></span><span data-ico="circ"></span><span data-ico="hex"></span></span></div>
         </div>
       </div>
       <div class="crashbox">
@@ -186,7 +185,7 @@
         <span class="pico"><span data-ico="gift"></span></span>
         <div class="ptitle">
           <h2>Krunk: сломай койны</h2>
-          <div class="deco"><span class="dt">Ивент с подарком.</span><span class="ds"><span data-ico="sq"></span><span data-ico="sq"></span><span data-ico="sq"></span><span data-ico="sq"></span></span></div>
+          <div class="deco"><span class="dt">Ивент с подарком.</span><span class="ds"><span data-ico="star"></span><span data-ico="hex"></span><span data-ico="circ"></span><span data-ico="star"></span></span></div>
         </div>
       </div>
       <div id="kevent">
@@ -284,16 +283,16 @@
     <div class="setrow">
       <div class="settext">
         <b>Материал слоп</b>
-        <p class="msg">Квадратики вместо каплей, волны вместо линий.</p>
+        <p class="msg">Случайные фигуры вместо каплей, волны вместо линий.</p>
       </div>
       <button id="slopt" class="switch" type="button" aria-pressed="false" aria-label="Материал слоп"><span class="knob"></span></button>
     </div>
     <div class="setrow">
       <div class="settext">
-        <b>SuperGraph</b>
-        <p class="msg">WebGL-фон и стеклянные поверхности.</p>
+        <b>Чернила</b>
+        <p class="msg">Жидкая поверхность сверху и капля под активной вкладкой, как в Margy ID.</p>
       </div>
-      <button id="sgt" class="switch" type="button" aria-pressed="false" aria-label="SuperGraph"><span class="knob"></span></button>
+      <button id="inkt" class="switch" type="button" aria-pressed="false" aria-label="Чернила"><span class="knob"></span></button>
     </div>
     <div class="setrow">
       <div class="settext"><b>Скорость анимаций</b></div>
