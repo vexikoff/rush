@@ -215,6 +215,18 @@ async function margy(path, tok, opts = {}) {
   } catch { return { ok: false, status: 0, data: null }; }
 }
 
+async function bget(u, hd) {
+  try {
+    const r = await fetch(cfg.host + u, {
+      method: "GET",
+      headers: hd,
+      signal: AbortSignal.timeout(9000)
+    });
+    const data = await r.json().catch(() => null);
+    return { ok: r.ok, status: r.status, data };
+  } catch { return { ok: false, status: 0, data: null }; }
+}
+
 function picknum(data, keys) {
   const seen = (o, d) => {
     if (d > 4 || o == null) return null;
@@ -278,17 +290,50 @@ function bparse(data) {
   return null;
 }
 
+function hit(r) {
+  if (!r.ok || r.data == null) return null;
+  const p = bparse(r.data);
+  if (!p) return null;
+  return p;
+}
+
 async function reserve(tok) {
   if (!tok || !cfg.sec) return { fail: true, raw: "нет токена или секрета" };
   const c = await jget("bcache");
   if (c && c.t > Date.now() - 60000) return { v: c.v, src: c.src, raw: c.raw };
-  const r = await margy("/api/oauth/app/budget", tok);
-  const raw = r.data == null ? "status " + r.status : JSON.stringify(r.data).slice(0, 1500);
-  if (!r.ok || r.data == null) return { fail: true, raw };
-  const p = bparse(r.data);
-  if (!p) return { fail: true, raw };
-  await jset("bcache", { v: p.v, t: Date.now(), src: p.src, raw }, 120);
-  return { v: p.v, src: p.src, raw };
+  const tries = [];
+  const bu = "/api/oauth/app/budget";
+  const push = (lbl, r) => {
+    const raw = r.data == null ? "status " + r.status : JSON.stringify(r.data).slice(0, 400);
+    tries.push({ lbl, st: r.status, raw });
+  };
+  const save = (p, r) => {
+    const raw = JSON.stringify(r.data).slice(0, 400);
+    jset("bcache", { v: p.v, t: Date.now(), src: p.src, raw }, 120);
+    return { v: p.v, src: p.src, raw };
+  };
+  let r = await margy(bu, tok);
+  push("bearer+secret", r);
+  let p = hit(r);
+  if (p) return save(p, r);
+  const ba = Buffer.from(cfg.mid + ":" + cfg.sec).toString("base64");
+  r = await bget(bu, { Authorization: "Bearer " + tok, "X-Client-Secret": cfg.sec, "X-Client-Id": cfg.mid });
+  push("idhdr", r);
+  p = hit(r);
+  if (p) return save(p, r);
+  r = await bget(bu + "?client_id=" + encodeURIComponent(cfg.mid), { Authorization: "Bearer " + tok, "X-Client-Secret": cfg.sec });
+  push("idquery", r);
+  p = hit(r);
+  if (p) return save(p, r);
+  r = await bget(bu, { Authorization: "Basic " + ba });
+  push("basic", r);
+  p = hit(r);
+  if (p) return save(p, r);
+  r = await bget(bu, { Authorization: "Bearer " + tok, "X-Client-Secret": cfg.sec, "X-App-Id": cfg.mid });
+  push("appid", r);
+  p = hit(r);
+  if (p) return save(p, r);
+  return { fail: true, raw: JSON.stringify(tries) };
 }
 
 async function pushq(uid, amount) {
@@ -577,7 +622,7 @@ async function hbudget(req, res) {
   const s = sess(req);
   if (!s) return json(res, 200, { ok: true, reserve: null, src: "", raw: "", jackpot: { on: false, pool: 0 }, minbet: null, maxbet: null });
   const rv = await reserve(s.tok);
-  if (rv.fail) return json(res, 503, { ok: false, fatal: true, error: "Margy ID не отдал резерв приложения", raw: rv.raw });
+  if (rv.fail) return json(res, 200, { ok: true, reserve: null, src: "", raw: rv.raw, jackpot: { on: false, pool: 0 }, minbet: null, maxbet: null });
   return json(res, 200, { ok: true, reserve: rv.v, src: rv.src, raw: rv.raw, jackpot: jack(rv.v), ...limits(rv.v) });
 }
 
@@ -619,7 +664,7 @@ async function hslots(req, res) {
     const pick = Number(b.pick);
     if (!Number.isInteger(pick) || pick < 0 || pick > 35) return json(res, 400, { ok: false, error: "Карточка от 0 до 35" });
     const rv = await reserve(s.tok);
-    if (rv.fail) return json(res, 503, { ok: false, fatal: true, error: "Резерв недоступен, ставки закрыты", raw: rv.raw });
+    if (rv.fail) return json(res, 400, { ok: false, error: "Резерв приложения недоступен, ставки временно закрыты", raw: rv.raw });
     const lim = limits(rv.v);
     const bet = Number(b.bet);
     if (!betok(bet, lim)) return json(res, 400, { ok: false, error: "Ставка от " + lim.minbet + " до " + lim.maxbet });
@@ -676,7 +721,7 @@ async function hmstart(req, res) {
     const client = String(b.client || "");
     if (!seedok(client)) return json(res, 400, { ok: false, error: "Нет клиентского сида" });
     const rv = await reserve(s.tok);
-    if (rv.fail) return json(res, 503, { ok: false, fatal: true, error: "Резерв недоступен, ставки закрыты", raw: rv.raw });
+    if (rv.fail) return json(res, 400, { ok: false, error: "Резерв приложения недоступен, ставки временно закрыты", raw: rv.raw });
     const lim = limits(rv.v);
     const bet = Number(b.bet);
     if (!betok(bet, lim)) return json(res, 400, { ok: false, error: "Ставка от " + lim.minbet + " до " + lim.maxbet });
@@ -843,7 +888,7 @@ async function hcrash(req, res) {
     const client = String(b.client || "");
     if (!seedok(client)) return json(res, 400, { ok: false, error: "Нет клиентского сида" });
     const rv = await reserve(s.tok);
-    if (rv.fail) return json(res, 503, { ok: false, fatal: true, error: "Резерв недоступен, ставки закрыты", raw: rv.raw });
+    if (rv.fail) return json(res, 400, { ok: false, error: "Резерв приложения недоступен, ставки временно закрыты", raw: rv.raw });
     const lim = limits(rv.v);
     const bet = Number(b.bet);
     if (!betok(bet, lim)) return json(res, 400, { ok: false, error: "Ставка от " + lim.minbet + " до " + lim.maxbet });
