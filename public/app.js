@@ -56,7 +56,6 @@ let mang = 0;
 const svgns = "http://www.w3.org/2000/svg";
 const calm = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
-const mix = (a, b, t) => a + (b - a) * t;
 
 class sn {
   constructor(v, k, d) {
@@ -105,44 +104,18 @@ function iknode(name, into, cls) {
   return made;
 }
 
-function neck(cx, top, base, waist, cy, rx, ry) {
-  const s = cy - ry;
-  return "M" + (cx - base) + "," + top + "C" + (cx - base * 0.42) + "," + top + " " + (cx - waist) + "," + mix(top, s, 0.28) + " " + (cx - waist) + "," + mix(top, s, 0.72) +
-    "C" + (cx - waist) + "," + (s + ry * 0.12) + " " + (cx - rx) + "," + (cy - ry * 0.62) + " " + (cx - rx) + "," + cy + "A" + rx + "," + ry + " 0 0 0 " + (cx + rx) + "," + cy +
-    "C" + (cx + rx) + "," + (cy - ry * 0.62) + " " + (cx + waist) + "," + (s + ry * 0.12) + " " + (cx + waist) + "," + mix(top, s, 0.72) +
-    "C" + (cx + waist) + "," + mix(top, s, 0.28) + " " + (cx + base * 0.42) + "," + top + " " + (cx + base) + "," + top + "Z";
-}
-
 const ik = {
   on: false,
-  art: null, roof: null, hang: null, seat: null, rim: null, clip: null,
-  W: 0, Hh: 0, topH: 76, at: 0, cy: 0, h: 46,
+  art: null, seat: null, rim: null, clip: null,
+  W: 0, Hh: 0, at: 0, cy: 0, h: 46,
   pull: new sn(0, 130, 11),
-  fat: new sn(0, 150, 9),
   left: new sn(0, 210, 21),
   right: new sn(0, 210, 21),
-  drip: new sn(1, 170, 9),
-  was: 0
+  drip: new sn(1, 170, 9)
 };
 
 function ikd() {
   if (!ik.art) return;
-  const W = ik.W;
-  const at = ik.at;
-  const side = ik.topH;
-  const deep = ik.cy - ik.h / 2;
-  const rest = W - at;
-  const near = at < 260 ? deep : side;
-  const ring = Math.min(ik.h, ik.right.v - ik.left.v) / 2;
-  const cy = ik.cy + ik.pull.v;
-  const roofD = "M0,0H" + W + "V" + side + "C" + (W - rest * 0.37) + "," + side + " " + (W - rest * 0.5) + "," + deep + " " + at + "," + deep +
-    "C" + at * 0.5 + "," + deep + " " + at * 0.37 + "," + near + " 0," + near + "Z";
-  ik.roof.setAttribute("d", roofD);
-  const base = Math.min(74, (ik.right.v - ik.left.v) * 0.6);
-  const waist = clamp(19 + ik.fat.v - Math.max(0, ik.pull.v) * 0.14, 7, 34);
-  const hangD = cy - ring > deep - 6 ? neck(at, deep - 5, base, waist, cy, ring, ring) :
-    "M" + (at - ring) + "," + cy + "a" + ring + "," + ring + " 0 1 0 " + ring * 2 + ",0a" + ring + "," + ring + " 0 1 0 " + -ring * 2 + ",0Z";
-  ik.hang.setAttribute("d", hangD);
   const w = ik.right.v - ik.left.v;
   const restw = Math.max(1, ik.right.t - ik.left.t);
   let seatD = "";
@@ -150,6 +123,8 @@ function ikd() {
   if (w >= 8) {
     const h = ik.h * clamp(1 - (w - restw) / restw * 0.22, 0.7, 1.06);
     const r = Math.min(h, w) / 2;
+    const at = ik.at;
+    const cy = ik.cy + ik.pull.v;
     const l = at - w / 2;
     const q = at + w / 2;
     const top = cy - h / 2;
@@ -173,26 +148,21 @@ function ikd() {
     ik.rim.style.strokeDasharray = "";
     ik.rim.style.strokeDashoffset = "";
   }
-  const tall = ik.Hh + 4;
-  ik.art.setAttribute("width", W);
-  ik.art.setAttribute("height", tall);
-  window.ikpath = seatD ? roofD + " " + hangD + " " + seatD : roofD + " " + hangD;
+  ik.art.setAttribute("width", ik.W);
+  ik.art.setAttribute("height", ik.Hh);
+  window.ikpath = seatD;
   if (window.gs) window.gs.mark();
 }
 
 function iks(dt) {
   if (!ik.on) return false;
   ik.pull.u(dt);
-  ik.fat.v += clamp((ik.was - ik.pull.v) * 1.6, -26, 26);
-  ik.was = ik.pull.v;
-  ik.fat.u(dt);
   ik.left.u(dt);
   ik.right.u(dt);
   ik.drip.u(dt);
-  const busy = !ik.pull.ok() || !ik.fat.ok() || !ik.left.ok() || !ik.right.ok() || !ik.drip.ok();
+  const busy = !ik.pull.ok() || !ik.left.ok() || !ik.right.ok() || !ik.drip.ok();
   if (!busy) {
     ik.pull.sn();
-    ik.fat.sn();
     ik.left.sn();
     ik.right.sn();
     ik.drip.sn();
@@ -204,9 +174,7 @@ function iks(dt) {
 function ikm() {
   ik.W = document.documentElement.clientWidth;
   const hdr = document.querySelector(".sticktop");
-  const topbar = document.querySelector(".bar.top");
   if (hdr) ik.Hh = hdr.getBoundingClientRect().height;
-  if (topbar) ik.topH = topbar.getBoundingClientRect().height;
   const on = document.querySelector("#nav .tab.on");
   if (!on) return;
   const b = on.getBoundingClientRect();
@@ -238,7 +206,6 @@ function ikt(first) {
     ik.right.k = forward ? 340 : 150;
     ik.left.k = forward ? 150 : 340;
     ik.drip.v -= 7;
-    ik.fat.v += 26;
     ik.pull.v -= 4;
     ikd();
     run(iks);
@@ -247,9 +214,7 @@ function ikt(first) {
   ik.left.sn();
   ik.right.sn();
   ik.pull.sn();
-  ik.fat.sn();
   ik.drip.sn();
-  ik.was = 0;
   ikd();
 }
 
@@ -282,16 +247,12 @@ function ikb() {
   const cp = iknode("clipPath", defs);
   cp.setAttribute("id", "ikclip");
   const clip = iknode("path", cp);
-  const roof = iknode("path", art, "oil-roof");
-  const hang = iknode("path", art, "oil-hang");
   const seat = iknode("path", art, "drop-body");
   const g = iknode("g", art);
   g.setAttribute("clip-path", "url(#ikclip)");
   const rim = iknode("path", g, "drop-rim");
   hdr.insertBefore(art, hdr.firstChild);
   ik.art = art;
-  ik.roof = roof;
-  ik.hang = hang;
   ik.seat = seat;
   ik.rim = rim;
   ik.clip = clip;
@@ -307,7 +268,7 @@ function ike() {
   window.removeEventListener("resize", ikr);
   window.removeEventListener("scroll", iko);
   if (ik.art) ik.art.remove();
-  ik.art = ik.roof = ik.hang = ik.seat = ik.rim = ik.clip = null;
+  ik.art = ik.seat = ik.rim = ik.clip = null;
   window.ikpath = null;
   if (window.gs) window.gs.mark();
 }

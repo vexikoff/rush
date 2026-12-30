@@ -100,8 +100,6 @@ p { margin: 0; }
   overflow: visible;
   display: block;
 }
-.oil-roof { fill: var(--body); }
-.oil-hang { fill: var(--body); }
 .drop-body { fill: var(--body); }
 .drop-rim { fill: none; stroke: var(--rim); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
