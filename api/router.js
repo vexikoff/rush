@@ -25,6 +25,9 @@ const cfg = {
 const oauth = Boolean(cfg.sec && cfg.ss);
 const kroauth = Boolean(cfg.ksec && cfg.ss);
 
+const pri = ["coins_budget", "budget", "balance", "remaining", "available", "coins", "coin", "amount", "total", "value"];
+const exc = ["expires_in", "created_at", "updated_at", "timestamp", "ts", "t", "id", "uid", "app_id", "client_id", "user_id", "status", "code", "version", "spent", "granted", "count", "users_count", "nonce", "scope", "ok", "success", "error", "min", "max", "limit"];
+
 function json(res, code, obj) {
   res.statusCode = code;
   res.setHeader("Content-Type", "application/json; charset=utf-8");
@@ -237,17 +240,41 @@ function picknum(data, keys) {
   return seen(data, 0);
 }
 
-function pickstr(data, keys) {
-  if (!data || typeof data !== "object") return null;
-  for (const k of keys) {
-    const v = data[k];
-    if (typeof v === "string" && v.length > 0) return v;
-    if (v && typeof v === "object") {
-      const s = pickstr(v, keys);
-      if (s) return s;
+function bparse(data) {
+  const pairs = [];
+  const walk = (o, d) => {
+    if (d > 4 || o == null) return;
+    if (typeof o === "number") {
+      if (Number.isFinite(o)) pairs.push(["", o]);
+      return;
     }
+    if (typeof o === "string") {
+      const n = Number(o);
+      if (o.trim() !== "" && Number.isFinite(n)) pairs.push(["", n]);
+      return;
+    }
+    if (Array.isArray(o)) {
+      for (const x of o) walk(x, d + 1);
+      return;
+    }
+    if (typeof o === "object") {
+      for (const k of Object.keys(o)) {
+        const v = o[k];
+        if (typeof v === "number" && Number.isFinite(v)) pairs.push([k, v]);
+        else if (typeof v === "string" && v.trim() !== "" && Number.isFinite(Number(v))) pairs.push([k, Number(v)]);
+        else if (v && typeof v === "object") walk(v, d + 1);
+      }
+    }
+  };
+  walk(data, 0);
+  for (const p of pri) {
+    const hit = pairs.find(x => x[0] === p);
+    if (hit && hit[1] >= 0) return { v: hit[1], src: p };
   }
-  if (data.data && typeof data.data === "object") return pickstr(data.data, keys);
+  const named = pairs.find(x => x[0] !== "" && !exc.includes(x[0]) && x[1] >= 0);
+  if (named) return { v: named[1], src: named[0] };
+  const bare = pairs.find(x => x[0] === "" && x[1] >= 0);
+  if (bare) return { v: bare[1], src: "body" };
   return null;
 }
 
@@ -287,20 +314,28 @@ async function mybal(tok) {
 }
 
 async function reserve(tok) {
-  const c = await jget("budget");
-  if (c && c.t > Date.now() - 60000) return { v: c.v, est: false };
+  const c = await jget("bcache");
+  if (c && c.t > Date.now() - 60000) return { v: c.v, est: Boolean(c.est), src: c.src || "", raw: c.raw || "", unk: Boolean(c.unk) };
+  let raw = "";
   if (tok && cfg.sec) {
     const r = await margy("/api/oauth/app/budget", tok);
-    if (r.ok && r.data) {
-      const v = picknum(r.data, ["budget", "balance", "amount", "coins", "remaining"]);
-      if (v != null) {
-        await jset("budget", { v, t: Date.now() }, 120);
-        return { v, est: false };
+    raw = r.data == null ? "status " + r.status : JSON.stringify(r.data).slice(0, 1500);
+    if (r.ok && r.data != null) {
+      const p = bparse(r.data);
+      if (p) {
+        await jset("bcache", { v: p.v, t: Date.now(), src: p.src, raw, est: false }, 120);
+        await jset("blast", { v: p.v, t: Date.now(), src: p.src, raw });
+        return { v: p.v, est: false, src: p.src, raw, unk: false };
       }
     }
   }
-  if (c) return { v: c.v, est: true };
-  return { v: 750, est: true };
+  const l = await jget("blast");
+  if (l && typeof l.v === "number") {
+    await jset("bcache", { v: l.v, t: Date.now(), src: l.src || "", raw: raw || l.raw || "", est: true }, 120);
+    return { v: l.v, est: true, src: l.src || "", raw: raw || l.raw || "", unk: false };
+  }
+  await jset("bcache", { v: 750, t: Date.now(), src: "", raw, est: true, unk: true }, 120);
+  return { v: 750, est: true, src: "", raw, unk: true };
 }
 
 function limits(resv) {
@@ -397,7 +432,7 @@ function totals(bets) {
   return Object.values(map).sort((a, b) => b.total - a.total || a.first - b.first);
 }
 
-function demonEvent() {
+function devent() {
   const seed = rnd(24);
   const starts = Date.parse("2026-12-31T21:00:00Z");
   return {
@@ -418,7 +453,7 @@ function demonEvent() {
   };
 }
 
-function drawwinner(board, seed) {
+function dwinner(board, seed) {
   const sum = board.reduce((a, x) => a + x.total, 0);
   if (sum <= 0) return board[0];
   const r = uni(seed + ":draw") * sum;
@@ -519,7 +554,7 @@ async function hcall(req, res) {
     const uid = u.id ?? u.sub ?? u.uid ?? ud.id;
     if (uid == null) return go(res, "/?err=profile");
     const nick = String(u.nickname ?? u.username ?? u.name ?? u.login ?? "Игрок").slice(0, 40);
-    const avatar = pickstr(u, ["avatar_url", "avatar", "photo_url", "photo", "picture"]) || null;
+    const avatar = typeof u.avatar_url === "string" && u.avatar_url ? u.avatar_url : (typeof u.avatar === "string" && u.avatar ? u.avatar : null);
     const life = Math.min(Number(td.expires_in) > 0 ? Number(td.expires_in) * 1000 : 7 * 86400000, 7 * 86400000);
     const payload = { uid: String(uid), nick, avatar, tok, exp: Date.now() + life };
     if (app === "krunk") {
@@ -550,7 +585,7 @@ async function hbudget(req, res) {
   const s = sess(req);
   const rv = await reserve(s ? s.tok : null);
   const lim = limits(rv.v);
-  return json(res, 200, { ok: true, reserve: rv.v, est: rv.est, jackpot: jack(rv.v), ...lim });
+  return json(res, 200, { ok: true, reserve: rv.v, est: rv.est, unk: rv.unk, src: rv.src, raw: rv.raw, jackpot: jack(rv.v), ...lim });
 }
 
 async function hinv(req, res) {
@@ -914,7 +949,7 @@ async function hkevent(req, res) {
     if (!s || !isadmin(s.uid)) return json(res, 403, { ok: false, error: "Только инициатор или админ" });
     let ev = await jget("kr:event");
     if (!ev) {
-      ev = demonEvent();
+      ev = devent();
       await jset("kr:event", ev);
       await jset("kr:bets", []);
     }
@@ -957,7 +992,7 @@ async function hkevent(req, res) {
   }
   let ev = await jget("kr:event");
   if (!ev) {
-    ev = demonEvent();
+    ev = devent();
     await jset("kr:event", ev);
     await jset("kr:bets", []);
   }
@@ -1047,7 +1082,7 @@ async function hkfinish(req, res) {
       return json(res, 200, { ok: true, winner: null, paid: 0, seedopen: cur.seed });
     }
     const board = totals(bets);
-    const win = cur.pay === "bot" ? drawwinner(board, cur.seed) : board[0];
+    const win = cur.pay === "bot" ? dwinner(board, cur.seed) : board[0];
     const pot = bets.reduce((a, x) => a + x.amount, 0);
     let queued = false;
     if (cur.pay !== "bot") {
