@@ -59,6 +59,38 @@ h3 { font-size: 20.5px; line-height: 1.25; }
 
 p { margin: 0; }
 
+#fatal {
+  position: fixed;
+  inset: 0;
+  background: #000;
+  z-index: 90;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+}
+
+.fatalbox {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  text-align: center;
+  max-width: 560px;
+}
+
+#fataltext {
+  color: #ff4d42;
+  font: 800 24px/1.3 Commissioner, system-ui, sans-serif;
+}
+
+.fatalraw {
+  color: #8a332c;
+  font: 500 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+  word-break: break-all;
+  max-height: 40vh;
+  overflow: auto;
+}
+
 .oil {
   position: fixed;
   top: 0;
