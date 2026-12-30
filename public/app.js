@@ -56,12 +56,24 @@ const calm = window.matchMedia && window.matchMedia("(prefers-reduced-motion: re
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const mix = (a, b, t) => a + (b - a) * t;
 
-class Spring {
-  constructor(x, k, c) { this.x = this.to = x; this.v = 0; this.k = k; this.c = c; }
-  step(dt) { this.v += ((this.to - this.x) * this.k - this.v * this.c) * dt; this.x += this.v * dt; }
-  still(e) { return Math.abs(this.to - this.x) < e && Math.abs(this.v) < e * 10; }
-  snap() { this.x = this.to; this.v = 0; }
+class Sp {
+  constructor(v, k, c) { this.v = this.t = v; this.vel = 0; this.k = k; this.c = c; }
+  u(dt) { this.vel += ((this.t - this.v) * this.k - this.vel * this.c) * dt; this.v += this.vel * dt; }
+  done() { return Math.abs(this.t - this.v) < 0.0001 && Math.abs(this.vel) < 0.001; }
+  snap() { this.v = this.t; this.vel = 0; }
 }
+
+const SFEQ = {
+  cc: (x) => Math.sqrt(1 - Math.pow(1 - x, 2)),
+  cs: (x) => Math.pow(1 - Math.pow(1 - x, 4), 1 / 4),
+  cv: (x) => 1 - Math.sqrt(1 - Math.pow(x, 2)),
+  lp: (x) => {
+    const a = Math.pow(1 - Math.pow(1 - Math.min(x * 2, 1), 4), 1 / 4);
+    const b = 1 - Math.sqrt(1 - Math.pow(1 - x, 2)) + 0.1;
+    const s = 6 * Math.pow(x, 5) - 15 * Math.pow(x, 4) + 10 * Math.pow(x, 3);
+    return a * (1 - s) + b * s;
+  }
+};
 
 const running = new Set();
 let beatlast = 0;
@@ -92,11 +104,11 @@ const ink = {
   art: null, roof: null, hang: null, seat: null,
   ready: false,
   W: 0, TOP: 0, ring: 20,
-  pull: new Spring(0, 130, 11),
-  fat: new Spring(0, 150, 9),
-  left: new Spring(0, 210, 21),
-  right: new Spring(0, 210, 21),
-  drip: new Spring(1, 170, 9)
+  pull: new Sp(0, 130, 11),
+  fat: new Sp(0, 150, 9),
+  left: new Sp(0, 210, 21),
+  right: new Sp(0, 210, 21),
+  drip: new Sp(1, 170, 9)
 };
 
 function neck(cx, top, base, waist, cy, rx, ry) {
@@ -141,12 +153,12 @@ function inkdraw() {
 
 function inkstep(dt) {
   if (!ink.on) return false;
-  ink.pull.step(dt);
-  ink.fat.step(dt);
-  ink.left.step(dt);
-  ink.right.step(dt);
-  ink.drip.step(dt);
-  const busy = !ink.pull.still(0.05) || !ink.fat.still(0.03) || !ink.left.still(0.4) || !ink.right.still(0.4) || !ink.drip.still(0.01);
+  ink.pull.u(dt);
+  ink.fat.u(dt);
+  ink.left.u(dt);
+  ink.right.u(dt);
+  ink.drip.u(dt);
+  const busy = !ink.pull.done() || !ink.fat.done() || !ink.left.done() || !ink.right.done() || !ink.drip.done();
   if (!busy) { ink.pull.snap(); ink.fat.snap(); ink.left.snap(); ink.right.snap(); ink.drip.snap(); }
   inkdraw();
   return busy;
@@ -238,6 +250,140 @@ function inkstop() {
   ink.art = ink.roof = ink.hang = ink.seat = null;
   ink.ready = false;
 }
+
+const GT = document.createElement("template");
+GT.innerHTML = '<style>:host{display:inline-block;-webkit-tap-highlight-color:transparent;contain:layout style}.gb{position:relative;cursor:pointer;touch-action:none;user-select:none;transform-origin:50% 50%;border-radius:inherit;width:100%;height:100%;background:var(--glass-bg,rgba(36,46,36,.4));backdrop-filter:blur(var(--gblur,6px)) saturate(1.15);-webkit-backdrop-filter:blur(var(--gblur,6px)) saturate(1.15)}.gi{width:100%;height:100%;border-radius:inherit;overflow:hidden;position:absolute;top:0;left:0;z-index:3;pointer-events:none;display:flex;justify-content:center;align-items:center;background-color:var(--gtint,transparent)}.gs{color:var(--gc,#eef6ee);font-size:var(--gf,16px);font-weight:700;font-family:Commissioner,system-ui,sans-serif;text-shadow:0 1px 2px rgba(0,0,0,.35);letter-spacing:.01em;white-space:nowrap}.gv{position:absolute;width:0;height:0;overflow:hidden;pointer-events:none}.uc .gi{backdrop-filter:url(#lgf);-webkit-backdrop-filter:url(#lgf)}.fb .gi{background-color:var(--gfb,rgba(36,46,36,.55));box-shadow:inset 0 0 0 1px var(--gbd,rgba(255,255,255,.18))}</style><div class="gb" id="gb"><svg class="gv" id="gv"><defs><filter id="lgf" x="-15%" y="-15%" width="130%" height="130%" color-interpolation-filters="sRGB"><feGaussianBlur id="fb" in="SourceGraphic" stdDeviation="0.5" result="bl"/><feImage id="di" href="" x="0" y="0" width="200" height="80" result="dm" preserveAspectRatio="none"/><feDisplacementMap id="dp" in="bl" in2="dm" scale="50" xChannelSelector="R" yChannelSelector="G" result="dsp"/><feColorMatrix in="dsp" type="saturate" values="1.3" result="dsa"/><feImage id="si" href="" x="0" y="0" width="200" height="80" result="sp" preserveAspectRatio="none"/><feComponentTransfer in="sp" result="sf"><feFuncA id="sa" type="linear" slope="0.5"/></feComponentTransfer><feBlend in="sf" in2="dsa" mode="screen"/></filter></defs></svg><div class="gi" id="gi"><span class="gs"><slot>Button</slot></span></div></div>';
+
+class LB extends HTMLElement {
+  constructor() { super(); this.attachShadow({ mode: "open" }); this.shadowRoot.append(GT.content.cloneNode(true)); this.gb = this.shadowRoot.getElementById("gb"); this.gi = this.shadowRoot.getElementById("gi"); this.sv = this.shadowRoot.getElementById("gv"); this.cfg = {}; this.sp = {}; this.af = 0; this.lt = 0; }
+  connectedCallback() { this.init(); }
+  disconnectedCallback() { if (this.af) { cancelAnimationFrame(this.af); this.af = 0; } }
+  static get observedAttributes() { return ["type", "w", "h", "r", "rp", "st", "bw", "bp", "gt", "rs", "so", "bl", "fb", "fs", "fp", "tt"]; }
+  attributeChangedCallback(n, o, v) { if (o === v || !this.cfg.i) return; if (["type", "w", "h", "r", "rp"].includes(n)) { this.init(); return; } const k = n.replace(/-(\w)/g, (_, c) => c.toUpperCase()); this.cfg[k] = parseFloat(v) || v; if (!this.gb.classList.contains("fb")) this.uf(); }
+  init() {
+    const ty = this.getAttribute("type") || "pill";
+    let w, h, r;
+    if (ty === "circle") { w = h = parseFloat(this.getAttribute("w")) || parseFloat(this.getAttribute("h")) || 120; r = w / 2; }
+    else if (ty === "pill") { w = parseFloat(this.getAttribute("w")) || 200; h = parseFloat(this.getAttribute("h")) || 80; r = h / 2; }
+    else { w = parseFloat(this.getAttribute("w")) || 120; h = parseFloat(this.getAttribute("h")) || 120; r = Math.min(w, h) * 0.25; }
+    const ar = parseFloat(this.getAttribute("r")); if (!isNaN(ar)) r = ar;
+    this.gb.style.width = w + "px"; this.gb.style.height = h + "px"; this.gb.style.borderRadius = r + "px";
+    this.sv.querySelectorAll("feImage").forEach(e => { e.setAttribute("width", String(w)); e.setAttribute("height", String(h)); });
+    let bw = parseFloat(this.getAttribute("bw")); if (isNaN(bw)) bw = ty === "circle" ? Math.min(w, h) * 0.08 : Math.min(w, h) * 0.12;
+    const bp = parseFloat(this.getAttribute("bp")); if (!isNaN(bp) && bp > 0) bw = Math.min(w, h) * (bp / 100);
+    this.cfg = { su: this.getAttribute("st") || "cs", bw: bw, gt: parseFloat(this.getAttribute("gt")) || 80, ri: 1.5, rs: parseFloat(this.getAttribute("rs")) || 1.2, so: parseFloat(this.getAttribute("so")) || 0.6, bl: parseFloat(this.getAttribute("bl")) || 4, fbr: parseFloat(this.getAttribute("fb")) || 12, w: w, h: h, r: r, md: 0, i: true, hv: false, ps: false };
+    this.gb.style.setProperty("--gblur", this.cfg.bl + "px");
+    const fsa = parseFloat(this.getAttribute("fs")); const fsp = parseFloat(this.getAttribute("fp")); let fs = 0;
+    if (!isNaN(fsp)) fs = Math.min(w, h) * (fsp / 100); else if (!isNaN(fsa)) fs = fsa;
+    if (fs) this.gb.style.setProperty("--gf", fs + "px");
+    this.sp = { sc: new Sp(1, 150, 6), sy: new Sp(3, 400, 32), sb: new Sp(10, 400, 32), sa: new Sp(.12, 400, 32), rb: new Sp(.7, 90, 4), an: new Sp(Math.PI / 3, 260, 26) };
+    const tt = this.getAttribute("tt"); this.gb.style.setProperty("--gtint", tt || "transparent");
+    this.det();
+    if (!this.gb.classList.contains("fb")) this.uf(false);
+    this.hov(); this.pr(); this.go();
+  }
+  det() {
+    if (this.getAttribute("ff") === "true") { this.gb.classList.add("fb"); if (this.sv) this.sv.remove(); return; }
+    const ch = !!window.chrome; const t = document.createElement("div"); t.style.backdropFilter = "url(#x)";
+    if (ch && t.style.backdropFilter.includes("url")) this.gb.classList.add("uc");
+    else { this.gb.classList.add("fb"); if (this.sv) this.sv.remove(); }
+  }
+  uf(us = true) {
+    const sf = SFEQ[this.cfg.su] || SFEQ.cs;
+    const p1 = this.d1(this.cfg.gt, this.cfg.bw, sf, this.cfg.ri);
+    this.cfg.md = Math.max(...p1.map(Math.abs));
+    const d2 = this.d2(this.cfg.w, this.cfg.h, this.cfg.r, this.cfg.bw, this.cfg.md || 1, p1);
+    const sp = this.sh(this.cfg.w, this.cfg.h, this.cfg.r, this.cfg.bw);
+    const du = this.idu(d2); const su = this.idu(sp);
+    this.shadowRoot.getElementById("di").setAttribute("href", du);
+    this.shadowRoot.getElementById("si").setAttribute("href", su);
+    if (us) this.shadowRoot.getElementById("dp").setAttribute("scale", String(this.cfg.md * this.cfg.rs));
+    this.shadowRoot.getElementById("sa").setAttribute("slope", String(this.cfg.so));
+    this.shadowRoot.getElementById("fb").setAttribute("stdDeviation", String(this.cfg.bl * .1));
+  }
+  al(ts) {
+    if (!this.lt) this.lt = ts;
+    const dt = Math.min((ts - this.lt) / 1000, .05); this.lt = ts;
+    if (this.cfg.ps) { this.sp.sc.t = .97; this.sp.sy.t = 6; this.sp.sb.t = 14; this.sp.sa.t = .2; this.sp.rb.t = 1.4; this.sp.an.t = -Math.PI * 4 / 3; }
+    else if (this.cfg.hv) { this.sp.sc.t = 1.03; this.sp.sy.t = 10; this.sp.sb.t = 18; this.sp.sa.t = .18; this.sp.rb.t = .95; this.sp.an.t = -Math.PI / 3; }
+    else { this.sp.sc.t = 1; this.sp.sy.t = 3; this.sp.sb.t = 10; this.sp.sa.t = .12; this.sp.rb.t = .7; this.sp.an.t = Math.PI / 3; }
+    const ss = Object.values(this.sp); let rm = dt; while (rm > 0) { const sd = Math.min(rm, 1 / 120); for (const s of ss) s.u(sd); rm -= sd; }
+    const sc = this.sp.sc.v; const sy = this.sp.sy.v; const sb = this.sp.sb.v; const sa = this.sp.sa.v; const rb = this.sp.rb.v;
+    let an = this.sp.an.v % (Math.PI * 2); if (an > Math.PI) an -= Math.PI * 2; if (an < -Math.PI) an += Math.PI * 2;
+    const rs = Math.round(sc * 1e4) / 1e4;
+    if (rs !== 1 || this._ls !== undefined) { this.gb.style.transform = rs === 1 ? "" : "scale(" + rs + ")"; } this._ls = rs;
+    const sv = Math.round(sy * 10) / 10 + "px " + Math.round(sb * 10) / 10 + "px rgba(0,0,0," + (Math.round(sa * 1e3) / 1e3) + ")";
+    if (sv !== this._lsh) { this.gb.style.boxShadow = sv; this._lsh = sv; }
+    if (!this.gb.classList.contains("fb")) {
+      const ns = this.cfg.rs * rb; const nf = this.cfg.md * ns;
+      if (Math.abs(nf - (this._lf ?? -1)) > .4) { const dm = this.shadowRoot.getElementById("dp"); if (dm) dm.setAttribute("scale", String(nf)); this._lf = nf; }
+      const ad = Math.abs(an - (this._la ?? Math.PI / 3));
+      if (ad > .07) { const spd = this.sh(this.cfg.w, this.cfg.h, this.cfg.r, this.cfg.bw, an); this.shadowRoot.getElementById("si").setAttribute("href", this.idu(spd)); this._la = an; }
+    }
+    const st = ss.every(s => s.done());
+    if (st && this.sp.an.v > Math.PI * 2) { const nm = this.sp.an.v % (Math.PI * 2); this.sp.an.v = nm; this.sp.an.t = nm; }
+    if (!st) this.af = requestAnimationFrame(t => this.al(t)); else this.af = 0;
+  }
+  go() { if (!this.af) { this.lt = 0; this._lf = null; this._la = null; this._ls = undefined; this._lsh = undefined; this.af = requestAnimationFrame(t => this.al(t)); } }
+  hov() { this.gb.addEventListener("mouseenter", () => { this.cfg.hv = true; this.go(); }); this.gb.addEventListener("mouseleave", () => { this.cfg.hv = false; this.go(); }); }
+  pr() { this.gb.addEventListener("mousedown", () => { this.cfg.ps = true; this.go(); }); window.addEventListener("mouseup", () => { if (this.cfg.ps) { this.cfg.ps = false; this.go(); } }); }
+  d1(gt, bw, sf, ri, n = 96) {
+    const et = 1 / ri; const rr = (nx, ny) => { const d = ny; const k = 1 - et * et * (1 - d * d); if (k < 0) return null; const ks = Math.sqrt(k); return [-(et * d + ks) * nx, et - (et * d + ks) * ny]; };
+    const o = []; for (let i = 0; i < n; i++) { const x = i / n; const y = sf(x); const dx = x < 1 ? .0001 : -.0001; const y2 = sf(Math.max(0, Math.min(1, x + dx))); const dv = (y2 - y) / dx; const mg = Math.sqrt(dv * dv + 1); const nr = [-dv / mg, -1 / mg]; const rf = rr(nr[0], nr[1]); if (!rf) o.push(0); else { const rh = y * bw + gt; o.push(rf[0] * (rh / rf[1])); } } return o;
+  }
+  d2(cw, ch, rad, bw, md, pm) {
+    const id = new ImageData(cw, ch); for (let i = 0; i < id.data.length; i += 4) { id.data[i] = 128; id.data[i + 1] = 128; id.data[i + 2] = 0; id.data[i + 3] = 255; }
+    const r2 = rad * rad; const rp2 = (rad + 1) * (rad + 1); const rb2 = Math.max(0, (rad - bw) * (rad - bw)); const wb = cw - rad * 2; const hb = ch - rad * 2;
+    for (let y1 = 0; y1 < ch; y1++) for (let x1 = 0; x1 < cw; x1++) {
+      const ix = (y1 * cw + x1) * 4;
+      const ls = x1 < rad; const rs = x1 >= cw - rad; const ts = y1 < rad; const bs = y1 >= ch - rad;
+      const xx = ls ? x1 - rad : rs ? x1 - rad - wb : 0; const yy = ts ? y1 - rad : bs ? y1 - rad - hb : 0;
+      const dc = xx * xx + yy * yy;
+      if (dc <= rp2 && dc >= rb2) {
+        const op = dc < r2 ? 1 : 1 - (Math.sqrt(dc) - Math.sqrt(r2)) / (Math.sqrt(rp2) - Math.sqrt(r2));
+        const df = Math.sqrt(dc); const ds = rad - df;
+        const co = df > 0 ? xx / df : 0; const si = df > 0 ? yy / df : 0;
+        const br = Math.max(0, Math.min(1, ds / bw)); const bi = Math.floor(br * pm.length);
+        const di = pm[Math.max(0, Math.min(bi, pm.length - 1))] || 0;
+        const dX = md > 0 ? (-co * di) / md : 0; const dY = md > 0 ? (-si * di) / md : 0;
+        id.data[ix] = Math.max(0, Math.min(255, 128 + dX * 127 * op));
+        id.data[ix + 1] = Math.max(0, Math.min(255, 128 + dY * 127 * op));
+        id.data[ix + 2] = 0; id.data[ix + 3] = 255;
+      }
+    }
+    return id;
+  }
+  sh(cw, ch, rad, bw, ang = Math.PI / 3) {
+    const id = new ImageData(cw, ch);
+    const sv = [Math.cos(ang), Math.sin(ang)]; const th = 1.5;
+    const r2 = rad * rad; const rp2 = (rad + 1) * (rad + 1); const rt2 = Math.max(0, (rad - th) * (rad - th));
+    const wb = cw - rad * 2; const hb = ch - rad * 2;
+    for (let y1 = 0; y1 < ch; y1++) for (let x1 = 0; x1 < cw; x1++) {
+      const ix = (y1 * cw + x1) * 4;
+      const ls = x1 < rad; const rs = x1 >= cw - rad; const ts = y1 < rad; const bs = y1 >= ch - rad;
+      const xx = ls ? x1 - rad : rs ? x1 - rad - wb : 0; const yy = ts ? y1 - rad : bs ? y1 - rad - hb : 0;
+      const dc = xx * xx + yy * yy;
+      if (dc <= rp2 && dc >= rt2) {
+        const df = Math.sqrt(dc); const ds = rad - df;
+        const op = dc < r2 ? 1 : 1 - (df - Math.sqrt(r2)) / (Math.sqrt(rp2) - Math.sqrt(r2));
+        const co = df > 0 ? xx / df : 0; const si = df > 0 ? -yy / df : 0;
+        const dp = Math.abs(co * sv[0] + si * sv[1]);
+        const er = Math.max(0, Math.min(1, ds / th));
+        const ff = Math.sqrt(1 - (1 - er) * (1 - er));
+        const cf = dp * ff; const col = Math.min(255, 255 * cf);
+        const fo = Math.min(255, col * cf * op);
+        id.data[ix] = col; id.data[ix + 1] = col; id.data[ix + 2] = col; id.data[ix + 3] = fo;
+      }
+    }
+    return id;
+  }
+  idu(im) {
+    const cv = document.createElement("canvas"); cv.width = im.width; cv.height = im.height;
+    const cx = cv.getContext("2d"); cx.putImageData(im, 0, 0);
+    return cv.toDataURL();
+  }
+}
+customElements.define("lb-btn", LB);
 
 function $(id) { return document.getElementById(id); }
 function ico(n) { return icons[n] || ""; }
@@ -1429,8 +1575,6 @@ async function loadseq() {
   setTimeout(() => {
     $("load").hidden = true;
     playEnter(document);
-    inkmeasure();
-    inkdraw();
     inktabs(true);
   }, 400);
 }
@@ -1563,4 +1707,4 @@ function init() {
   loadseq();
 }
 
-init();
+init()
