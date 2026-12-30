@@ -100,7 +100,10 @@ p { margin: 0; }
   overflow: visible;
   display: block;
 }
-.oil-fill { fill: var(--body); }
+.oil-roof { fill: var(--body); }
+.oil-hang { fill: var(--body); }
+.drop-body { fill: var(--body); }
+.drop-rim { fill: none; stroke: var(--rim); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
 #app { position: relative; }
 
@@ -108,7 +111,7 @@ p { margin: 0; }
   position: sticky;
   top: 0;
   z-index: 20;
-  background: var(--page);
+  background: transparent;
   overflow: visible;
 }
 
@@ -281,18 +284,17 @@ p { margin: 0; }
   background: transparent;
   color: var(--dim);
   font: 700 20px Ysabeau, Georgia, serif;
-  border-radius: 50%;
   cursor: pointer;
   text-decoration: none;
   display: inline-flex;
   align-items: center;
   white-space: nowrap;
-  transition: color calc(.2s * var(--anim)), background calc(.2s * var(--anim));
+  transition: color calc(.2s * var(--anim));
 }
-.tab:hover { color: var(--milk); background: var(--hush); }
+.tab:hover { color: var(--milk); }
 .tab.on { color: var(--milk); background: transparent; }
 
-body[data-ink="0"] .tab.on { background: var(--hush); }
+body[data-ink="0"] .tab.on { background: var(--hush); border-radius: 24px; }
 body[data-ink="0"] .tab.on::after {
   content: "";
   position: absolute;
