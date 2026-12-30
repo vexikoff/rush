@@ -33,22 +33,24 @@
   </div>
 </div>
 <div id="app">
-<header class="bar top">
-  <a class="brand" href="/" aria-label="Margy Rush">
-    <img id="logo" src="/logonobg.png" alt="Margy Rush">
-  </a>
-  <div class="hspace"></div>
-  <button id="balchip" class="chip" type="button" title="Кошелёк"><b id="bal">0</b></button>
-  <button id="setbtn" class="ibtn" type="button" title="Настройки" aria-label="Настройки"><span data-ico="gear"></span></button>
-  <button id="pbtn" class="avabtn" type="button" title="Профиль" aria-label="Профиль" hidden><span id="pava" class="ava"></span></button>
-  <button id="loginbtn" class="btn sm" type="button">Войти</button>
+<header class="sticktop">
+  <div class="bar top">
+    <a class="brand" href="/" aria-label="Margy Rush">
+      <img id="logo" src="/logonobg.png" alt="Margy Rush">
+    </a>
+    <div class="hspace"></div>
+    <button id="balchip" class="chip" type="button" title="Кошелёк"><b id="bal">0</b></button>
+    <button id="setbtn" class="ibtn" type="button" title="Настройки" aria-label="Настройки"><span data-ico="gear"></span></button>
+    <button id="pbtn" class="avabtn" type="button" title="Профиль" aria-label="Профиль" hidden><span id="pava" class="ava"></span></button>
+    <button id="loginbtn" class="btn sm" type="button">Войти</button>
+  </div>
+  <nav class="bar tabs" id="nav" aria-label="Игры">
+    <button class="tab on" type="button" data-tab="slots">Слоты</button>
+    <button class="tab" type="button" data-tab="mines">Мины</button>
+    <button class="tab" type="button" data-tab="crash">Краш</button>
+    <a class="tab" href="/krunk" data-tab="krunk">Krunk</a>
+  </nav>
 </header>
-<nav class="bar tabs" id="nav" aria-label="Игры">
-  <button class="tab on" type="button" data-tab="slots">Слоты</button>
-  <button class="tab" type="button" data-tab="mines">Мины</button>
-  <button class="tab" type="button" data-tab="crash">Краш</button>
-  <a class="tab" href="/krunk" data-tab="krunk">Krunk</a>
-</nav>
 <main class="page">
   <section id="slots" class="panel">
     <div class="card">
