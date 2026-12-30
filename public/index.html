@@ -11,6 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Commissioner:wght@400..800&family=Ysabeau:wght@400..800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/styles.css">
+<script defer src="/glass.js"></script>
 <script defer src="/app.js"></script>
 </head>
 <body data-ink="1">
@@ -296,10 +297,15 @@
     <div class="setrow">
       <div class="settext">
         <b>Чернила</b>
-        <p class="msg">Лужа сверху и капля, прилипшая к активной вкладке.</p>
+        <p class="msg">Хедер и активная вкладка слиты в одну форму, стекло преломляет её край.</p>
       </div>
       <button id="inkt" class="switch" type="button" aria-pressed="true" aria-label="Чернила"><span class="knob"></span></button>
     </div>
+    <div class="setrow">
+      <div class="settext"><b>Плотность</b></div>
+      <b id="dnv" class="setval">50%</b>
+    </div>
+    <input id="dn" class="slider" type="range" min="0" max="100" step="1" value="50" aria-label="Плотность">
     <div class="setrow">
       <div class="settext"><b>Скорость анимаций</b></div>
       <b id="speedv" class="setval">100%</b>

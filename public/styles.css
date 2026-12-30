@@ -100,9 +100,7 @@ p { margin: 0; }
   overflow: visible;
   display: block;
 }
-.oil-roof { fill: var(--body); }
-.oil-hang { fill: var(--body); }
-.oil-seat { fill: var(--body); }
+.oil-fill { fill: var(--body); }
 
 #app { position: relative; }
 
@@ -167,7 +165,6 @@ p { margin: 0; }
 }
 .chip b { color: inherit; font: 800 20px Commissioner, system-ui, sans-serif; font-variant-numeric: lining-nums tabular-nums; }
 .chip.mini { padding: 5px 13px; font-size: 13px; cursor: default; color: var(--dim); }
-.chip.mini:hover { background: transparent; }
 
 .btn {
   display: inline-flex;
@@ -182,7 +179,7 @@ p { margin: 0; }
   color: var(--milk);
   font: 700 16px Commissioner, system-ui, sans-serif;
   cursor: pointer;
-  transition: color calc(.2s * var(--anim)), border-radius calc(.24s * var(--anim)) var(--pour);
+  transition: color calc(.2s * var(--anim)), background calc(.2s * var(--anim)), border-radius calc(.24s * var(--anim)) var(--pour);
 }
 .btn:active { border-radius: 16px; }
 .btn.fill { background: var(--rim); color: var(--onrim); }
@@ -195,6 +192,7 @@ p { margin: 0; }
 .btn:disabled { opacity: .45; cursor: default; }
 .btn.fill:disabled:hover { background: var(--rim); }
 .btn.bad:disabled:hover { background: var(--bad); }
+.btn:not(.fill):not(.bad):not(:disabled):hover { background: var(--hush); }
 
 #balchip, #setbtn, #pbtn, #loginbtn {
   position: relative;
@@ -226,52 +224,6 @@ p { margin: 0; }
   min-width: 0;
 }
 
-.btn:not(.fill):not(.bad):not(:disabled):not(#loginbtn),
-.chip:not(.mini):not(:disabled):not(#balchip),
-.ibtn:not(:disabled):not(#setbtn),
-.qbtn:not(:disabled) {
-  position: relative;
-  overflow: hidden;
-  isolation: isolate;
-}
-
-.btn:not(.fill):not(.bad):not(:disabled):not(#loginbtn)::after,
-.chip:not(.mini):not(:disabled):not(#balchip)::after,
-.ibtn:not(:disabled):not(#setbtn)::after,
-.qbtn:not(:disabled)::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background: var(--rim);
-  transform: scaleY(0);
-  transform-origin: 50% 100%;
-  transition: transform calc(.28s * var(--anim)) var(--pour);
-  z-index: -1;
-}
-
-.btn:not(.fill):not(.bad):not(:disabled):not(#loginbtn):hover,
-.btn:not(.fill):not(.bad):not(:disabled):not(#loginbtn):active,
-.chip:not(.mini):not(:disabled):not(#balchip):hover,
-.chip:not(.mini):not(:disabled):not(#balchip):active,
-.ibtn:not(:disabled):not(#setbtn):hover,
-.ibtn:not(:disabled):not(#setbtn):active,
-.qbtn:not(:disabled):hover,
-.qbtn:not(:disabled):active {
-  color: var(--onrim);
-}
-
-.btn:not(.fill):not(.bad):not(:disabled):not(#loginbtn):hover::after,
-.btn:not(.fill):not(.bad):not(:disabled):not(#loginbtn):active::after,
-.chip:not(.mini):not(:disabled):not(#balchip):hover::after,
-.chip:not(.mini):not(:disabled):not(#balchip):active::after,
-.ibtn:not(:disabled):not(#setbtn):hover::after,
-.ibtn:not(:disabled):not(#setbtn):active::after,
-.qbtn:not(:disabled):hover::after,
-.qbtn:not(:disabled):active::after {
-  transform: scaleY(1);
-}
-
 .ibtn {
   width: 44px;
   height: 44px;
@@ -282,9 +234,10 @@ p { margin: 0; }
   display: grid;
   place-items: center;
   cursor: pointer;
-  transition: color calc(.2s * var(--anim)), border-radius calc(.24s * var(--anim)) var(--pour);
+  transition: color calc(.2s * var(--anim)), background calc(.2s * var(--anim)), border-radius calc(.24s * var(--anim)) var(--pour);
 }
 .ibtn:active { border-radius: 15px; }
+.ibtn:not(:disabled):hover { background: var(--hush); }
 
 .input {
   min-height: 52px;
@@ -323,21 +276,21 @@ p { margin: 0; }
   position: relative;
   z-index: 1;
   height: 52px;
-  padding: 0 20px;
+  padding: 0 22px;
   border: 0;
   background: transparent;
   color: var(--dim);
   font: 700 20px Ysabeau, Georgia, serif;
-  border-radius: 24px;
+  border-radius: 50%;
   cursor: pointer;
   text-decoration: none;
   display: inline-flex;
   align-items: center;
   white-space: nowrap;
-  transition: color calc(.2s * var(--anim));
+  transition: color calc(.2s * var(--anim)), background calc(.2s * var(--anim));
 }
-.tab:hover { color: var(--milk); }
-.tab.on { color: var(--milk); }
+.tab:hover { color: var(--milk); background: var(--hush); }
+.tab.on { color: var(--milk); background: transparent; }
 
 body[data-ink="0"] .tab.on { background: var(--hush); }
 body[data-ink="0"] .tab.on::after {
@@ -406,8 +359,9 @@ body[data-ink="0"] .tab.on::after {
   padding: 6px 13px;
   font: 600 13px Commissioner, system-ui, sans-serif;
   cursor: pointer;
-  transition: color calc(.2s * var(--anim));
+  transition: color calc(.2s * var(--anim)), background calc(.2s * var(--anim));
 }
+.qbtn:not(:disabled):hover { background: var(--hush); color: var(--onrim); }
 
 .msg { color: var(--dim); font-size: 15px; }
 
@@ -782,7 +736,7 @@ body[data-ink="0"] .tab.on::after {
 
 @media (max-width: 600px) {
   .top { height: auto; min-height: 76px; flex-wrap: wrap; padding-top: 10px; padding-bottom: 10px; }
-  .tab { font-size: 18px; padding: 0 14px; }
+  .tab { font-size: 18px; padding: 0 16px; }
   .grid6 { gap: 6px; }
   .cell { font-size: 12px; border-radius: 10px 10px 14px 14px; }
   .cell svg { width: 14px; height: 14px; }
