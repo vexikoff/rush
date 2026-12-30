@@ -8,10 +8,10 @@ const gv = "attribute vec2 ap;varying vec2 uv;void main(){uv=ap*0.5+0.5;gl_Posit
 
 const gf = "precision mediump float;varying vec2 uv;uniform sampler2D tx;uniform sampler2D dp;uniform vec2 wh;uniform float mx;uniform float bo;uniform float op;uniform float la;void main(){vec2 dm=texture2D(dp,uv).rg-0.5;vec2 off=dm*mx*bo;vec2 suv=clamp(uv+off/wh,0.0,1.0);vec3 base=texture2D(tx,suv).rgb;float lum=dot(base,vec3(0.299,0.587,0.114));vec3 sat=mix(vec3(lum),base,1.25);vec2 n=normalize(dm+vec2(0.0001));float mg=length(dm)*2.0;vec3 ld=normalize(vec3(cos(la),sin(la),1.0));float nz=sqrt(max(0.0,1.0-dot(n,n)));vec3 n3=normalize(vec3(n,nz));float sp=pow(max(dot(n3,ld),0.0),24.0)*smoothstep(0.15,1.0,mg);vec3 col=mix(sat,vec3(1.0),sp*op);gl_FragColor=vec4(col,1.0);}";
 
-const calm = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const crm = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const cl = (x, a, b) => Math.max(a, Math.min(b, x));
 
-class sn {
+class spr {
   constructor(v, k, d) {
     this.v = this.t = v;
     this.x = 0;
@@ -71,7 +71,7 @@ function gm() {
 }
 
 function gr() {
-  if (!ga && !calm) ga = requestAnimationFrame(glp);
+  if (!ga && !crm) ga = requestAnimationFrame(glp);
 }
 
 function glp(ts) {
@@ -137,10 +137,10 @@ class gs {
     this.oc = document.createElement("canvas");
     this.octx = this.oc.getContext("2d");
     this.p = {
-      sc: new sn(1, 150, 6),
-      fl: new sn(0, 220, 18),
-      rb: new sn(0.7, 90, 4),
-      an: new sn(Math.PI / 3, 260, 26)
+      sc: new spr(1, 150, 6),
+      fl: new spr(0, 220, 18),
+      rb: new spr(0.7, 90, 4),
+      an: new spr(Math.PI / 3, 260, 26)
     };
     this.sz();
     this.hv();
@@ -150,7 +150,7 @@ class gs {
       this.z.observe(this.b);
     }
     this.i = true;
-    if (calm) {
+    if (crm) {
       this.p.sc.sn();
       this.p.fl.sn();
       this.p.rb.sn();
