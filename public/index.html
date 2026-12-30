@@ -13,7 +13,14 @@
 <link rel="stylesheet" href="/styles.css">
 <script defer src="/app.js"></script>
 </head>
-<body>
+<body data-ink="1">
+<div id="fatal" hidden>
+  <div class="fatalbox">
+    <b id="fataltext"></b>
+    <div id="fatalraw" class="fatalraw"></div>
+    <button id="fatalbtn" class="btn bad" type="button">Повторить</button>
+  </div>
+</div>
 <div id="load">
   <div class="loadbox">
     <div class="morphbox">
@@ -26,22 +33,24 @@
   </div>
 </div>
 <div id="app">
-<header class="bar top">
-  <a class="brand" href="/" aria-label="Margy Rush">
-    <img id="logo" src="/logonobg.png" alt="Margy Rush">
-  </a>
-  <div class="hspace"></div>
-  <button id="balchip" class="chip" type="button" title="Кошелёк"><b id="bal">0</b></button>
-  <button id="setbtn" class="ibtn" type="button" title="Настройки" aria-label="Настройки"><span data-ico="gear"></span></button>
-  <button id="pbtn" class="avabtn" type="button" title="Профиль" aria-label="Профиль" hidden><span id="pava" class="ava"><span id="pini"></span></span></button>
-  <button id="loginbtn" class="btn sm" type="button">Войти</button>
+<header class="sticktop">
+  <div class="bar top">
+    <a class="brand" href="/" aria-label="Margy Rush">
+      <img id="logo" src="/logonobg.png" alt="Margy Rush">
+    </a>
+    <div class="hspace"></div>
+    <button id="balchip" class="chip" type="button" title="Кошелёк"><b id="bal">0</b></button>
+    <button id="setbtn" class="ibtn" type="button" title="Настройки" aria-label="Настройки"><span data-ico="gear"></span></button>
+    <button id="pbtn" class="avabtn" type="button" title="Профиль" aria-label="Профиль" hidden><span id="pava" class="ava"></span></button>
+    <button id="loginbtn" class="btn sm" type="button">Войти</button>
+  </div>
+  <nav class="bar tabs" id="nav" aria-label="Игры">
+    <button class="tab on" type="button" data-tab="slots">Слоты</button>
+    <button class="tab" type="button" data-tab="mines">Мины</button>
+    <button class="tab" type="button" data-tab="crash">Краш</button>
+    <a class="tab" href="/krunk" data-tab="krunk">Krunk</a>
+  </nav>
 </header>
-<nav class="bar tabs" id="nav" aria-label="Игры">
-  <button class="tab on" type="button" data-tab="slots">Слоты</button>
-  <button class="tab" type="button" data-tab="mines">Мины</button>
-  <button class="tab" type="button" data-tab="crash">Краш</button>
-  <a class="tab" href="/krunk" data-tab="krunk">Krunk</a>
-</nav>
 <main class="page">
   <section id="slots" class="panel">
     <div class="card">
@@ -259,7 +268,7 @@
   <div class="sheet" role="dialog" aria-modal="true" aria-label="Профиль">
     <div class="shead"><h2>Профиль</h2><button id="pclose" class="ibtn" type="button" aria-label="Закрыть"><span data-ico="x"></span></button></div>
     <div class="profile-hero">
-      <div class="profile-ava" id="pavaBig"><span id="piniBig"></span></div>
+      <div class="profile-ava" id="pavaBig"></div>
       <div class="profile-body">
         <h3 id="pnick"></h3>
         <div class="profile-id" id="pid"></div>
@@ -284,6 +293,13 @@
 <div id="setm" class="veil" hidden>
   <div class="sheet" role="dialog" aria-modal="true" aria-label="Настройки">
     <div class="shead"><h2>Настройки</h2><button id="setclose" class="ibtn" type="button" aria-label="Закрыть"><span data-ico="x"></span></button></div>
+    <div class="setrow">
+      <div class="settext">
+        <b>Чернила</b>
+        <p class="msg">Лужа сверху и капля, прилипшая к активной вкладке.</p>
+      </div>
+      <button id="inkt" class="switch" type="button" aria-pressed="true" aria-label="Чернила"><span class="knob"></span></button>
+    </div>
     <div class="setrow">
       <div class="settext"><b>Скорость анимаций</b></div>
       <b id="speedv" class="setval">100%</b>
