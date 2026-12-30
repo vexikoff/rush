@@ -92,23 +92,32 @@ p { margin: 0; }
 }
 
 .oil {
-  position: fixed;
+  position: absolute;
   top: 0;
   left: 0;
-  z-index: 0;
+  z-index: -1;
   pointer-events: none;
+  overflow: visible;
+  display: block;
 }
 .oil-roof { fill: var(--body); }
 .oil-hang { fill: var(--body); }
 .oil-seat { fill: var(--body); }
 
-#app { position: relative; z-index: 1; }
+#app { position: relative; }
 
 .sticktop {
   position: sticky;
   top: 0;
   z-index: 20;
-  background: transparent;
+  background: var(--page);
+  overflow: visible;
+}
+
+.sticktop > .bar,
+.sticktop > nav {
+  position: relative;
+  z-index: 1;
 }
 
 .bar { max-width: 820px; margin: 0 auto; padding: 0 16px; }

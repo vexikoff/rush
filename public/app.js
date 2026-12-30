@@ -19,6 +19,7 @@ const icons = {
   check: '<svg viewBox="0 0 24 24"><path d="M4 12l5 5L20 6"/></svg>',
   star: '<svg viewBox="0 0 24 24"><path d="M12 2l2.9 6.3 6.9.8-5.1 4.7 1.4 6.8-6.1-3.5-6.1 3.5 1.4-6.8L2.2 9.1l6.9-.8z"/></svg>',
   circ: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/></svg>',
+  hex: '<svg viewBox="0 0 24 24"><path d="M12 2l8.66 5v10L12 22l-8.66-5V7z"/></svg>',
   drop: '<svg viewBox="0 0 24 24"><path d="M12 3c4 5 7 8 7 12a7 7 0 01-14 0c0-4 3-7 7-12z"/></svg>',
   gift: '<svg viewBox="0 0 24 24"><path d="M20 12v9H4v-9"/><path d="M2 7h20v5H2z"/><path d="M12 22V7"/><path d="M12 7c-2 0-4-1-4-3 0-1 1-2 2-2 2 0 2 3 2 5z"/><path d="M12 7c2 0 4-1 4-3 0-1-1-2-2-2-2 0-2 3-2 5z"/></svg>',
   shield: '<svg viewBox="0 0 24 24"><path d="M12 2l8 4v6c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6z"/><path d="M9 12l2 2 4-4"/></svg>'
@@ -256,11 +257,13 @@ function inkresize() {
 
 function inkstart() {
   if (ink.on) return;
+  const hdr = document.querySelector(".sticktop");
+  if (!hdr) return;
   ink.on = true;
   const art = document.createElementNS(svgns, "svg");
   art.setAttribute("class", "oil");
   art.setAttribute("aria-hidden", "true");
-  document.body.prepend(art);
+  hdr.insertBefore(art, hdr.firstChild);
   ink.art = art;
   ink.roof = inknode("path", art, "oil-roof");
   ink.hang = inknode("path", art, "oil-hang");
@@ -280,6 +283,7 @@ function inkstop() {
   ink.art = ink.roof = ink.hang = ink.seat = null;
   ink.ready = false;
   ink.last = null;
+  gmark();
 }
 
 const gllist = [];
