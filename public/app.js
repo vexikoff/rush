@@ -51,17 +51,42 @@ let mphase = 0;
 let mprev = 0;
 let mang = 0;
 
-const SVG = "http://www.w3.org/2000/svg";
+const svgns = "http://www.w3.org/2000/svg";
 const calm = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const mix = (a, b, t) => a + (b - a) * t;
 
-class Spring {
-  constructor(x, k, c) { this.x = this.to = x; this.v = 0; this.k = k; this.c = c; }
-  step(dt) { this.v += ((this.to - this.x) * this.k - this.v * this.c) * dt; this.x += this.v * dt; }
-  still(e) { return Math.abs(this.to - this.x) < e && Math.abs(this.v) < e * 10; }
-  snap() { this.x = this.to; this.v = 0; }
+class sn {
+  constructor(v, k, d) {
+    this.v = this.t = v;
+    this.x = 0;
+    this.k = k;
+    this.d = d;
+  }
+  u(s) {
+    this.x += ((this.t - this.v) * this.k - this.x * this.d) * s;
+    this.v += this.x * s;
+  }
+  ok() {
+    return Math.abs(this.t - this.v) < 0.0001 && Math.abs(this.x) < 0.001;
+  }
+  sn() {
+    this.v = this.t;
+    this.x = 0;
+  }
 }
+
+const sq = {
+  cc: (x) => Math.sqrt(1 - Math.pow(1 - x, 2)),
+  cs: (x) => Math.pow(1 - Math.pow(1 - x, 4), 1 / 4),
+  cv: (x) => 1 - Math.sqrt(1 - Math.pow(x, 2)),
+  lp: (x) => {
+    const a = Math.pow(1 - Math.pow(1 - Math.min(x * 2, 1), 4), 1 / 4);
+    const b = 1 - Math.sqrt(1 - Math.pow(1 - x, 2)) + 0.1;
+    const s = 6 * Math.pow(x, 5) - 15 * Math.pow(x, 4) + 10 * Math.pow(x, 3);
+    return a * (1 - s) + b * s;
+  }
+};
 
 const running = new Set();
 let beatlast = 0;
@@ -76,121 +101,577 @@ function beat(now) {
   if (running.size) requestAnimationFrame(beat);
 }
 function run(one) {
-  if (!running.size) { beatlast = performance.now(); requestAnimationFrame(beat); }
+  if (!running.size) {
+    beatlast = performance.now();
+    requestAnimationFrame(beat);
+  }
   running.add(one);
 }
 
-const ink = {
-  nav: null, back: null, seat: null, rim: null, clip: null, ready: false,
-  left: new Spring(0, 210, 21),
-  right: new Spring(0, 210, 21),
-  drip: new Spring(1, 170, 9)
-};
-
 function inknode(name, into, cls) {
-  const made = document.createElementNS(SVG, name);
+  const made = document.createElementNS(svgns, name);
   if (cls) made.setAttribute("class", cls);
   into.appendChild(made);
   return made;
 }
 
+const ink = {
+  on: false,
+  art: null, roof: null, hang: null, seat: null,
+  ready: false,
+  last: null,
+  W: 0, TOP: 0, ring: 20,
+  pull: new sn(0, 130, 11),
+  fat: new sn(0, 150, 9),
+  left: new sn(0, 210, 21),
+  right: new sn(0, 210, 21),
+  drip: new sn(1, 170, 9)
+};
+
+function neck(cx, top, base, waist, cy, rx, ry) {
+  const s = cy - ry;
+  return "M" + (cx - base) + "," + top + "C" + (cx - base * 0.42) + "," + top + " " + (cx - waist) + "," + mix(top, s, 0.28) + " " + (cx - waist) + "," + mix(top, s, 0.72) +
+    "C" + (cx - waist) + "," + (s + ry * 0.12) + " " + (cx - rx) + "," + (cy - ry * 0.62) + " " + (cx - rx) + "," + cy + "A" + rx + "," + ry + " 0 0 0 " + (cx + rx) + "," + cy +
+    "C" + (cx + rx) + "," + (cy - ry * 0.62) + " " + (cx + waist) + "," + (s + ry * 0.12) + " " + (cx + waist) + "," + mix(top, s, 0.72) +
+    "C" + (cx + waist) + "," + mix(top, s, 0.28) + " " + (cx + base * 0.42) + "," + top + " " + (cx + base) + "," + top + "Z";
+}
+
 function inkdraw() {
-  if (!ink.back) return;
-  const w = ink.right.x - ink.left.x;
-  const rest = Math.max(1, ink.right.to - ink.left.to);
-  const h = 42 * clamp(1 - (w - rest) / rest * 0.22, 0.7, 1.06);
-  if (w < 8) return;
-  const cx = (ink.left.x + ink.right.x) / 2;
-  const cy = 23.5;
-  const r = Math.min(h, w) / 2;
-  const l = cx - w / 2;
-  const q = cx + w / 2;
-  const top = cy - h / 2;
-  const low = cy + h / 2 + 3.5 * clamp(ink.drip.x, -0.6, 2.6);
-  const reach = Math.max(w * 0.5 - r * 1.16, w * 0.16);
-  const side = cy + (low - cy) * 0.64;
-  const under = "C" + q + "," + side + " " + (cx + reach) + "," + low + " " + cx + "," + low + "C" + (cx - reach) + "," + low + " " + l + "," + side + " " + l + "," + cy;
-  const shape = "M" + l + "," + cy + "A" + r + "," + h / 2 + " 0 0 1 " + (l + r) + "," + top + "L" + (q - r) + "," + top + "A" + r + "," + h / 2 + " 0 0 1 " + q + "," + cy + under + "Z";
-  ink.seat.setAttribute("d", shape);
-  ink.clip.setAttribute("d", shape);
-  ink.rim.setAttribute("d", "M" + q + "," + cy + under);
-  const whole = ink.rim.getTotalLength();
-  const skip = Math.min(whole * 0.13, r * 0.62);
-  ink.rim.style.strokeDasharray = Math.max(0, whole - skip * 2) + " " + whole * 2;
-  ink.rim.style.strokeDashoffset = -skip;
+  if (!ink.art) return;
+  const W = ink.W;
+  const at = (ink.left.v + ink.right.v) / 2;
+  const deep = 54;
+  const side = 34;
+  const rest = W - at;
+  const near = at < 260 ? deep : side;
+  const cy = ink.TOP + 6 + ink.pull.v;
+  const ring = ink.ring;
+  ink.art.setAttribute("width", W);
+  ink.art.setAttribute("height", Math.max(140, ink.TOP + 92));
+  const dr = "M0,0H" + W + "V" + side + "C" + (W - rest * 0.37) + "," + side + " " + (W - rest * 0.5) + "," + deep + " " + at + "," + deep +
+    "C" + at * 0.5 + "," + deep + " " + at * 0.37 + "," + near + " 0," + near + "Z";
+  ink.roof.setAttribute("d", dr);
+  const dh = cy - ring > deep - 6 ? neck(at, deep - 5, 64, clamp(16 + ink.fat.v - Math.max(0, ink.pull.v) * 0.14, 6, 30), cy, ring, ring) :
+    "M" + (at - ring) + "," + cy + "a" + ring + "," + ring + " 0 1 0 " + ring * 2 + ",0a" + ring + "," + ring + " 0 1 0 " + -ring * 2 + ",0Z";
+  ink.hang.setAttribute("d", dh);
+  const w = ink.right.v - ink.left.v;
+  const restw = Math.max(1, ink.right.t - ink.left.t);
+  let ds = "";
+  if (w >= 8) {
+    const h = 52 * clamp(1 - (w - restw) / restw * 0.22, 0.7, 1.06);
+    const scy = ink.TOP + 26;
+    const r = Math.min(h, w) / 2;
+    const l = at - w / 2;
+    const q = at + w / 2;
+    const top = scy - h / 2;
+    const low = scy + h / 2 + 6 + 3.5 * clamp(ink.drip.v, -0.6, 2.6);
+    const reach = Math.max(w * 0.5 - r * 1.16, w * 0.16);
+    const sidey = scy + (low - scy) * 0.64;
+    const under = "C" + q + "," + sidey + " " + (at + reach) + "," + low + " " + at + "," + low + "C" + (at - reach) + "," + low + " " + l + "," + sidey + " " + l + "," + scy;
+    ds = "M" + l + "," + scy + "A" + r + "," + h / 2 + " 0 0 1 " + (l + r) + "," + top + "L" + (q - r) + "," + top + "A" + r + "," + h / 2 + " 0 0 1 " + q + "," + scy + under + "Z";
+  }
+  ink.seat.setAttribute("d", ds);
+  ink.last = { roof: dr, hang: dh, seat: ds };
+  gmark();
 }
 
 function inkstep(dt) {
-  ink.left.step(dt);
-  ink.right.step(dt);
-  ink.drip.step(dt);
-  const busy = !ink.left.still(0.4) || !ink.right.still(0.4) || !ink.drip.still(0.01);
-  if (!busy) { ink.left.snap(); ink.right.snap(); ink.drip.snap(); }
+  if (!ink.on) return false;
+  ink.pull.u(dt);
+  ink.fat.u(dt);
+  ink.left.u(dt);
+  ink.right.u(dt);
+  ink.drip.u(dt);
+  const busy = !ink.pull.ok() || !ink.fat.ok() || !ink.left.ok() || !ink.right.ok() || !ink.drip.ok();
+  if (!busy) {
+    ink.pull.sn();
+    ink.fat.sn();
+    ink.left.sn();
+    ink.right.sn();
+    ink.drip.sn();
+  }
   inkdraw();
   return busy;
 }
 
-function inktabs(first) {
-  const now = $("nav");
-  if (!now) { ink.nav = ink.back = null; return; }
-  if (now !== ink.nav) {
-    const scroll = ink.nav ? ink.nav.scrollLeft : 0;
-    ink.nav = now;
-    const back = document.createElementNS(SVG, "svg");
-    back.setAttribute("class", "tabdrop");
-    back.setAttribute("aria-hidden", "true");
-    const defs = inknode("defs", back);
-    const cp = inknode("clipPath", defs);
-    cp.id = "tabdropclip";
-    ink.clip = inknode("path", cp);
-    ink.seat = inknode("path", back, "drop-body");
-    const g = inknode("g", back);
-    g.setAttribute("clip-path", "url(#tabdropclip)");
-    ink.rim = inknode("path", g, "drop-rim");
-    now.prepend(back);
-    ink.back = back;
-    now.scrollLeft = scroll;
-  }
-  const on = now.querySelector(".tab.on");
+function inkmeasure() {
+  ink.W = document.documentElement.clientWidth;
+  const on = document.querySelector("#nav .tab.on");
   if (!on) return;
-  ink.back.setAttribute("width", now.scrollWidth);
-  ink.back.setAttribute("height", 52);
-  const l = on.offsetLeft;
+  const b = on.getBoundingClientRect();
+  ink.TOP = b.top;
+}
+
+function inktabs(first) {
+  if (!ink.on) return;
+  const now = $("nav");
+  const on = now ? now.querySelector(".tab.on") : null;
+  if (!now || !on) return;
+  const nb = now.getBoundingClientRect();
+  const l = nb.left + on.offsetLeft;
   const r = l + on.offsetWidth;
-  const forward = r > ink.right.to;
-  ink.left.to = l;
-  ink.right.to = r;
+  const forward = r > ink.right.t;
+  ink.left.t = l;
+  ink.right.t = r;
   const over = r - now.clientWidth + 16;
   const under = l - 16;
   if (now.scrollLeft < over) now.scrollLeft = over;
   if (now.scrollLeft > under) now.scrollLeft = under;
+  inkmeasure();
   if (!ink.ready || first || calm) {
     ink.ready = true;
-    ink.left.snap();
-    ink.right.snap();
+    ink.left.sn();
+    ink.right.sn();
+    ink.pull.sn();
+    ink.fat.sn();
+    ink.drip.sn();
     inkdraw();
     return;
   }
   ink.right.k = forward ? 340 : 150;
   ink.left.k = forward ? 150 : 340;
-  ink.drip.v -= 7;
+  ink.drip.x -= 7;
+  ink.pull.x -= 40;
+  ink.fat.x += 26;
   inkdraw();
   run(inkstep);
 }
 
-function $(id) { return document.getElementById(id); }
-function ico(n) { return icons[n] || ""; }
-function fmt(n) { return Number(n || 0).toLocaleString("ru-RU"); }
+let inkscrollq = false;
+function inkscroll() {
+  if (inkscrollq) return;
+  inkscrollq = true;
+  requestAnimationFrame(() => {
+    inkscrollq = false;
+    if (!ink.on) return;
+    inkmeasure();
+    inkdraw();
+  });
+}
+
+function inkresize() {
+  inkmeasure();
+  inktabs(true);
+}
+
+function inkstart() {
+  if (ink.on) return;
+  ink.on = true;
+  const art = document.createElementNS(svgns, "svg");
+  art.setAttribute("class", "oil");
+  art.setAttribute("aria-hidden", "true");
+  document.body.prepend(art);
+  ink.art = art;
+  ink.roof = inknode("path", art, "oil-roof");
+  ink.hang = inknode("path", art, "oil-hang");
+  ink.seat = inknode("path", art, "oil-seat");
+  window.addEventListener("resize", inkresize);
+  window.addEventListener("scroll", inkscroll, { passive: true });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(inkresize);
+  inktabs(true);
+}
+
+function inkstop() {
+  if (!ink.on) return;
+  ink.on = false;
+  window.removeEventListener("resize", inkresize);
+  window.removeEventListener("scroll", inkscroll);
+  if (ink.art) ink.art.remove();
+  ink.art = ink.roof = ink.hang = ink.seat = null;
+  ink.ready = false;
+  ink.last = null;
+}
+
+const gllist = [];
+let glraf = 0;
+let gd = false;
+const glcol = { page: "#1d241d", body: "#121612", rim: "#4da64c" };
+
+const glvs = "attribute vec2 ap;varying vec2 uv;void main(){uv=ap*0.5+0.5;gl_Position=vec4(ap,0.0,1.0);}";
+
+const glfs = "precision mediump float;varying vec2 uv;uniform sampler2D tx;uniform sampler2D dp;uniform vec2 wh;uniform float mx;uniform float bo;uniform float op;uniform float la;void main(){vec2 dm=texture2D(dp,uv).rg-0.5;vec2 off=dm*mx*bo;vec2 suv=clamp(uv+off/wh,0.0,1.0);vec3 base=texture2D(tx,suv).rgb;float lum=dot(base,vec3(0.299,0.587,0.114));vec3 sat=mix(vec3(lum),base,1.25);vec2 n=normalize(dm+vec2(0.0001));float mg=length(dm)*2.0;vec3 ld=normalize(vec3(cos(la),sin(la),1.0));float nz=sqrt(max(0.0,1.0-dot(n,n)));vec3 n3=normalize(vec3(n,nz));float sp=pow(max(dot(n3,ld),0.0),24.0)*smoothstep(0.15,1.0,mg);vec3 col=mix(sat,vec3(1.0),sp*op);gl_FragColor=vec4(col,1.0);}";
+
+function glshader(c, type, src) {
+  const s = c.createShader(type);
+  c.shaderSource(s, src);
+  c.compileShader(s);
+  return s;
+}
+
+function glprog(c) {
+  const p = c.createProgram();
+  const v = glshader(c, c.VERTEX_SHADER, glvs);
+  const f = glshader(c, c.FRAGMENT_SHADER, glfs);
+  c.attachShader(p, v);
+  c.attachShader(p, f);
+  c.linkProgram(p);
+  c.deleteShader(v);
+  c.deleteShader(f);
+  return p;
+}
+
+function gltex(c) {
+  const t = c.createTexture();
+  c.bindTexture(c.TEXTURE_2D, t);
+  c.texParameteri(c.TEXTURE_2D, c.TEXTURE_WRAP_S, c.CLAMP_TO_EDGE);
+  c.texParameteri(c.TEXTURE_2D, c.TEXTURE_WRAP_T, c.CLAMP_TO_EDGE);
+  c.texParameteri(c.TEXTURE_2D, c.TEXTURE_MIN_FILTER, c.LINEAR);
+  c.texParameteri(c.TEXTURE_2D, c.TEXTURE_MAG_FILTER, c.LINEAR);
+  return t;
+}
+
+function gmark() {
+  if (!gllist.length) return;
+  gd = true;
+  glrun();
+}
+
+function glrun() {
+  if (!glraf && !calm) glraf = requestAnimationFrame(glloop);
+}
+
+function glloop(ts) {
+  const dt = Math.min(0.05, (ts - (glloop.lt || ts)) / 1000);
+  glloop.lt = ts;
+  const was = gd;
+  let busy = false;
+  for (const el of gllist) {
+    el.st(dt);
+    if (was) el.od = true;
+    if (el.p.fl.v !== el.flp) {
+      el.od = true;
+      el.flp = el.p.fl.v;
+    }
+    el.rn();
+    if (!el.p.sc.ok() || !el.p.fl.ok() || !el.p.rb.ok() || !el.p.an.ok()) busy = true;
+  }
+  gd = false;
+  if (busy || was) glraf = requestAnimationFrame(glloop);
+  else {
+    glraf = 0;
+    glloop.lt = 0;
+  }
+}
+
+class gl {
+  constructor(b) {
+    this.b = b;
+    this.i = false;
+    this.h = false;
+    this.r = false;
+    this.od = true;
+    this.flp = -1;
+    this.t = 0;
+    this.ini();
+  }
+  ini() {
+    const wr = document.createElement("span");
+    wr.className = "glx";
+    while (this.b.firstChild) wr.appendChild(this.b.firstChild);
+    const cv = document.createElement("canvas");
+    cv.className = "glc";
+    this.b.insertBefore(cv, wr);
+    this.b.appendChild(wr);
+    this.cv = cv;
+    this.wr = wr;
+    this.c = cv.getContext("webgl", { alpha: true, premultipliedAlpha: false, antialias: false, depth: false });
+    if (!this.c) return;
+    this.gl = this.c;
+    this.pg = glprog(this.c);
+    this.bf = this.c.createBuffer();
+    this.c.bindBuffer(this.c.ARRAY_BUFFER, this.bf);
+    this.c.bufferData(this.c.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), this.c.STATIC_DRAW);
+    this.ap = this.c.getAttribLocation(this.pg, "ap");
+    this.utx = this.c.getUniformLocation(this.pg, "tx");
+    this.udp = this.c.getUniformLocation(this.pg, "dp");
+    this.uwh = this.c.getUniformLocation(this.pg, "wh");
+    this.umd = this.c.getUniformLocation(this.pg, "mx");
+    this.ubo = this.c.getUniformLocation(this.pg, "bo");
+    this.uop = this.c.getUniformLocation(this.pg, "op");
+    this.ula = this.c.getUniformLocation(this.pg, "la");
+    this.t1 = gltex(this.c);
+    this.t2 = gltex(this.c);
+    this.oc = document.createElement("canvas");
+    this.octx = this.oc.getContext("2d");
+    this.p = {
+      sc: new sn(1, 150, 6),
+      fl: new sn(0, 220, 18),
+      rb: new sn(0.7, 90, 4),
+      an: new sn(Math.PI / 3, 260, 26)
+    };
+    this.sz();
+    this.hv();
+    this.pr();
+    if (window.ResizeObserver) {
+      this.z = new ResizeObserver(() => this.rs());
+      this.z.observe(this.b);
+    }
+    this.i = true;
+    if (calm) {
+      this.p.sc.sn();
+      this.p.fl.sn();
+      this.p.rb.sn();
+      this.p.an.sn();
+      this.flp = this.p.fl.v;
+      this.rn();
+      return;
+    }
+    glrun();
+  }
+  sz() {
+    const bb = this.b.getBoundingClientRect();
+    const cs = getComputedStyle(this.b);
+    const br = cs.borderRadius || "0px";
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const bw = Math.max(1, Math.round(bb.width));
+    const bh = Math.max(1, Math.round(bb.height));
+    const rd = br.includes("%") ? Math.min(bw, bh) / 2 : (parseFloat(br) || 0);
+    this.rect = { x: bb.left, y: bb.top, w: bw, h: bh };
+    this.cw = Math.round(bw * dpr);
+    this.ch = Math.round(bh * dpr);
+    this.dpr = dpr;
+    this.rd = Math.round(rd * dpr);
+    this.bz = Math.max(3, Math.round(Math.min(bw, bh) * 0.14 * dpr));
+    this.th = Math.max(6, Math.round(Math.min(bw, bh) * 0.5 * dpr));
+    this.sc = Math.max(4, Math.round(Math.min(bw, bh) * 0.5 * dpr));
+    this.cv.width = this.cw;
+    this.cv.height = this.ch;
+    this.oc.width = this.cw;
+    this.oc.height = this.ch;
+    if (this.gl) this.mkdisp();
+    this.od = true;
+  }
+  rs() {
+    if (!this.i) return;
+    this.sz();
+    gmark();
+  }
+  mkdisp() {
+    const sf = sq.cs;
+    const pm = this.d1(this.th, this.bz, sf, 1.5);
+    let mx = 0;
+    for (const v of pm) mx = Math.max(mx, Math.abs(v));
+    this.mx = mx || 1;
+    const id = this.d2(this.cw, this.ch, this.rd, this.bz, this.mx, pm);
+    this.gl.bindTexture(this.gl.TEXTURE_2D, this.t2);
+    this.gl.texImage2D(this.gl.TEXTURE_2D, 0, this.gl.RGBA, this.gl.RGBA, this.gl.UNSIGNED_BYTE, id);
+  }
+  st(dt) {
+    if (this.r) {
+      this.p.sc.t = 0.97;
+      this.p.fl.t = 1;
+      this.p.rb.t = 1.4;
+      this.p.an.t = -Math.PI * 4 / 3;
+    } else if (this.h) {
+      this.p.sc.t = 1.03;
+      this.p.fl.t = 1;
+      this.p.rb.t = 0.95;
+      this.p.an.t = -Math.PI / 3;
+    } else {
+      this.p.sc.t = 1;
+      this.p.fl.t = 0;
+      this.p.rb.t = 0.7;
+      this.p.an.t = Math.PI / 3;
+    }
+    const ss = [this.p.sc, this.p.fl, this.p.rb, this.p.an];
+    let rm = dt;
+    while (rm > 0) {
+      const sd = Math.min(rm, 1 / 120);
+      for (const s of ss) s.u(sd);
+      rm -= sd;
+    }
+    let an = this.p.an.v % (Math.PI * 2);
+    if (an > Math.PI) an -= Math.PI * 2;
+    if (an < -Math.PI) an += Math.PI * 2;
+    this.anv = an;
+    const sc = Math.round(this.p.sc.v * 10000) / 10000;
+    this.b.style.transform = sc === 1 ? "" : "scale(" + sc + ")";
+  }
+  bo() {
+    const x = this.octx;
+    const d = this.dpr;
+    const r = this.rect;
+    x.setTransform(1, 0, 0, 1, 0, 0);
+    x.clearRect(0, 0, this.cw, this.ch);
+    x.fillStyle = glcol.page;
+    x.fillRect(0, 0, this.cw, this.ch);
+    x.setTransform(d, 0, 0, d, -r.x * d, -r.y * d);
+    if (ink.last) {
+      x.fillStyle = glcol.body;
+      if (ink.last.roof) x.fill(new Path2D(ink.last.roof));
+      if (ink.last.hang) x.fill(new Path2D(ink.last.hang));
+      if (ink.last.seat) x.fill(new Path2D(ink.last.seat));
+    }
+    const fl = clamp(this.p.fl.v, 0, 1);
+    if (fl > 0.001) {
+      x.fillStyle = glcol.rim;
+      x.fillRect(r.x, r.y + r.h * (1 - fl), r.w, r.h * fl);
+    }
+  }
+  rn() {
+    if (!this.gl) return;
+    if (this.od) {
+      this.bo();
+      this.gl.bindTexture(this.gl.TEXTURE_2D, this.t1);
+      this.gl.texImage2D(this.gl.TEXTURE_2D, 0, this.gl.RGBA, this.gl.RGBA, this.gl.UNSIGNED_BYTE, this.oc);
+      this.od = false;
+    }
+    const c = this.gl;
+    c.viewport(0, 0, this.cw, this.ch);
+    c.clearColor(0, 0, 0, 0);
+    c.clear(c.COLOR_BUFFER_BIT);
+    c.useProgram(this.pg);
+    c.bindBuffer(c.ARRAY_BUFFER, this.bf);
+    c.enableVertexAttribArray(this.ap);
+    c.vertexAttribPointer(this.ap, 2, c.FLOAT, false, 0, 0);
+    c.activeTexture(c.TEXTURE0);
+    c.bindTexture(c.TEXTURE_2D, this.t1);
+    c.uniform1i(this.utx, 0);
+    c.activeTexture(c.TEXTURE1);
+    c.bindTexture(c.TEXTURE_2D, this.t2);
+    c.uniform1i(this.udp, 1);
+    c.uniform2f(this.uwh, this.cw, this.ch);
+    c.uniform1f(this.umd, this.mx);
+    c.uniform1f(this.ubo, this.sc * this.p.rb.v);
+    c.uniform1f(this.uop, 0.55);
+    c.uniform1f(this.ula, this.anv === undefined ? Math.PI / 3 : this.anv);
+    c.drawArrays(c.TRIANGLE_STRIP, 0, 4);
+  }
+  hv() {
+    this.b.addEventListener("mouseenter", () => {
+      this.h = true;
+      glrun();
+    });
+    this.b.addEventListener("mouseleave", () => {
+      this.h = false;
+      glrun();
+    });
+  }
+  pr() {
+    this.b.addEventListener("pointerdown", () => {
+      this.r = true;
+      glrun();
+    });
+    window.addEventListener("pointerup", () => {
+      if (this.r) {
+        this.r = false;
+        glrun();
+      }
+    });
+  }
+  d1(th, bz, sf, ix, n) {
+    n = n || 96;
+    const et = 1 / ix;
+    const rr = (nx, ny) => {
+      const d = ny;
+      const k = 1 - et * et * (1 - d * d);
+      if (k < 0) return null;
+      const ks = Math.sqrt(k);
+      return [-(et * d + ks) * nx, et - (et * d + ks) * ny];
+    };
+    const o = [];
+    for (let i = 0; i < n; i++) {
+      const x = i / n;
+      const y = sf(x);
+      const dx = x < 1 ? 0.0001 : -0.0001;
+      const y2 = sf(Math.max(0, Math.min(1, x + dx)));
+      const dv = (y2 - y) / dx;
+      const mg = Math.sqrt(dv * dv + 1);
+      const nr = [-dv / mg, -1 / mg];
+      const rf = rr(nr[0], nr[1]);
+      if (!rf) o.push(0);
+      else {
+        const rh = y * bz + th;
+        o.push(rf[0] * (rh / rf[1]));
+      }
+    }
+    return o;
+  }
+  d2(cw, ch, rd, bz, mx, pm) {
+    const id = new ImageData(cw, ch);
+    for (let i = 0; i < id.data.length; i += 4) {
+      id.data[i] = 128;
+      id.data[i + 1] = 128;
+      id.data[i + 2] = 0;
+      id.data[i + 3] = 255;
+    }
+    const r2 = rd * rd;
+    const rp2 = (rd + 1) * (rd + 1);
+    const rb2 = Math.max(0, (rd - bz) * (rd - bz));
+    const wb = cw - rd * 2;
+    const hb = ch - rd * 2;
+    for (let y1 = 0; y1 < ch; y1++) {
+      for (let x1 = 0; x1 < cw; x1++) {
+        const ix = (y1 * cw + x1) * 4;
+        const ls = x1 < rd;
+        const rs = x1 >= cw - rd;
+        const ts = y1 < rd;
+        const bs = y1 >= ch - rd;
+        const xx = ls ? x1 - rd : rs ? x1 - rd - wb : 0;
+        const yy = ts ? y1 - rd : bs ? y1 - rd - hb : 0;
+        const dc = xx * xx + yy * yy;
+        if (dc <= rp2 && dc >= rb2) {
+          const op = dc < r2 ? 1 : 1 - (Math.sqrt(dc) - Math.sqrt(r2)) / (Math.sqrt(rp2) - Math.sqrt(r2));
+          const df = Math.sqrt(dc);
+          const ds = rd - df;
+          const co = df > 0 ? xx / df : 0;
+          const si = df > 0 ? yy / df : 0;
+          const br = Math.max(0, Math.min(1, ds / bz));
+          const bi = Math.floor(br * pm.length);
+          const di = pm[Math.max(0, Math.min(bi, pm.length - 1))] || 0;
+          const ddx = mx > 0 ? (-co * di) / mx : 0;
+          const ddy = mx > 0 ? (-si * di) / mx : 0;
+          id.data[ix] = Math.max(0, Math.min(255, 128 + ddx * 127 * op));
+          id.data[ix + 1] = Math.max(0, Math.min(255, 128 + ddy * 127 * op));
+          id.data[ix + 2] = 0;
+          id.data[ix + 3] = 255;
+        }
+      }
+    }
+    return id;
+  }
+}
+
+function glinit() {
+  const cs = getComputedStyle(document.documentElement);
+  const gv = (n, d) => {
+    const v = cs.getPropertyValue(n).trim();
+    return v || d;
+  };
+  glcol.page = gv("--page", "#1d241d");
+  glcol.body = gv("--body", "#121612");
+  glcol.rim = gv("--rim", "#4da64c");
+  const ids = ["balchip", "setbtn", "pbtn", "loginbtn"];
+  for (const id of ids) {
+    const el = $(id);
+    if (el && !el.dataset.gl) {
+      el.dataset.gl = "1";
+      gllist.push(new gl(el));
+    }
+  }
+  gmark();
+}
+
+function $(id) {
+  return document.getElementById(id);
+}
+function ico(n) {
+  return icons[n] || "";
+}
+function fmt(n) {
+  return Number(n || 0).toLocaleString("ru-RU");
+}
 
 function initials(name) {
-  const s = (name || "?").trim();
-  const first = s.split(/\s+/)[0];
-  const letters = first.match(/\p{L}/gu) || [s[0] || "?"];
-  return letters.slice(0, 1).join("").toUpperCase();
+  const s = String(name || "?").trim();
+  const m = s.match(/\p{L}/gu);
+  return (m && m[0] ? m[0] : s[0] || "?").toUpperCase();
 }
 
 function paint() {
-  document.querySelectorAll("[data-ico]").forEach(el => { el.innerHTML = ico(el.getAttribute("data-ico")); });
+  document.querySelectorAll("[data-ico]").forEach(el => {
+    el.innerHTML = ico(el.getAttribute("data-ico"));
+  });
 }
 
 function hex(n) {
@@ -242,8 +723,20 @@ function toast(msg, err) {
   }, 3400);
 }
 
-function openm(id) { $(id).hidden = false; }
-function closem(id) { $(id).hidden = true; }
+function openm(id) {
+  $(id).hidden = false;
+}
+function closem(id) {
+  $(id).hidden = true;
+}
+
+function showfatal(msg, raw) {
+  cancelAnimationFrame(mraf);
+  $("load").hidden = true;
+  $("fataltext").textContent = msg || "Казино не загрузилось";
+  $("fatalraw").textContent = raw || "";
+  $("fatal").hidden = false;
+}
 
 function mshape(kind, t) {
   const c = Math.cos(t);
@@ -267,7 +760,9 @@ function mshape(kind, t) {
   return [34 * c, 24 * s];
 }
 
-function subv(a, b) { return [a[0] - b[0], a[1] - b[1]]; }
+function subv(a, b) {
+  return [a[0] - b[0], a[1] - b[1]];
+}
 function nrmv(a) {
   const l = Math.hypot(a[0], a[1]) || 1;
   return [a[0] / l, a[1] / l];
@@ -381,7 +876,8 @@ function prefsload() {
   return {
     sp: num("mrspeed", 100, 25, 200),
     pr: num("mrspring", 50, 0, 100),
-    z: num("mrzoom", 100, 90, 115)
+    z: num("mrzoom", 100, 90, 115),
+    ink: localStorage.getItem("mrink") !== "0"
   };
 }
 
@@ -389,12 +885,26 @@ function prefsapply(p) {
   document.documentElement.style.setProperty("--anim", String(100 / p.sp));
   document.documentElement.style.setProperty("--pour", "cubic-bezier(.3," + (1 + p.pr / 40).toFixed(2) + ",.5,1)");
   document.body.style.zoom = String(p.z / 100);
+  document.body.dataset.ink = p.ink ? "1" : "0";
+  if (p.ink) inkstart();
+  else inkstop();
   $("speed").value = String(p.sp);
   $("spring").value = String(p.pr);
   $("zoom").value = String(p.z);
   $("speedv").textContent = p.sp + "%";
   $("springv").textContent = p.pr + "%";
   $("zoomv").textContent = p.z + "%";
+  $("inkt").setAttribute("aria-pressed", p.ink ? "true" : "false");
+}
+
+function playent(scope) {
+  if (calm) return;
+  scope.querySelectorAll(".card").forEach((el, i) => {
+    el.classList.remove("enter");
+    void el.offsetWidth;
+    el.style.animationDelay = (i * 80) + "ms";
+    el.classList.add("enter");
+  });
 }
 
 function otext(m) {
@@ -428,12 +938,11 @@ function cpoint(u, v) {
   return Math.round((2.41 + 1.19 * v) * 100) / 100;
 }
 
-function avaColor(name) {
+function avacol(name) {
   let h = 0;
   const s = String(name || "x");
   for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
-  const hue = h % 360;
-  return "hsl(" + hue + " 45% 35%)";
+  return "hsl(" + (h % 360) + " 45% 35%)";
 }
 
 function renderava(host, ini, url) {
@@ -443,12 +952,15 @@ function renderava(host, ini, url) {
     img.src = url;
     img.alt = "";
     host.appendChild(img);
+    host.style.background = "";
   } else {
     const span = document.createElement("span");
     span.textContent = ini;
     host.appendChild(span);
-    host.style.background = avaColor(ini);
+    host.style.background = avacol(ini);
   }
+  host.style.position = "relative";
+  host.style.zIndex = "1";
 }
 
 function renderbal() {
@@ -470,6 +982,10 @@ function shift(bet, win) {
 
 function betvalid(bet) {
   if (!st.me) return false;
+  if (st.me.maxbet == null) {
+    toast("Лимит ставки неизвестен", true);
+    return false;
+  }
   if (!Number.isInteger(bet) || bet < st.me.minbet || bet > st.me.maxbet) {
     toast("Ставка от " + st.me.minbet + " до " + st.me.maxbet, true);
     return false;
@@ -507,9 +1023,11 @@ function renderme() {
     renderava($("pava"), ini, m.user.avatar);
     renderava($("pavaBig"), ini, m.user.avatar);
   }
-  $("sbet").max = String(m.maxbet);
-  $("mbet").max = String(m.maxbet);
-  $("cbet").max = String(m.maxbet);
+  if (m.maxbet != null) {
+    $("sbet").max = String(m.maxbet);
+    $("mbet").max = String(m.maxbet);
+    $("cbet").max = String(m.maxbet);
+  }
   wrender();
 }
 
@@ -532,7 +1050,13 @@ async function wrefresh() {
       st.me.queued = c.queued || 0;
     }
     renderme();
-  } catch (e) { toast(e.message, true); }
+  } catch (e) {
+    if (e.data && e.data.fatal) {
+      showfatal(e.message, e.data.raw);
+      return;
+    }
+    toast(e.message, true);
+  }
 }
 
 async function invload() {
@@ -621,6 +1145,10 @@ async function deal() {
     sgrid(true);
     localStorage.setItem("mrslots", JSON.stringify({ round: st.sround, commit: st.scommit, client: st.sclient, bet }));
   } catch (e) {
+    if (e.data && e.data.fatal) {
+      showfatal(e.message, e.data.raw);
+      return;
+    }
     toast(e.message, true);
     $("sdeal").disabled = false;
   }
@@ -629,11 +1157,17 @@ async function deal() {
 async function spin(i) {
   if (!st.sopen) return;
   st.sopen = false;
-  document.querySelectorAll("#sgrid .cell").forEach(c => { c.disabled = true; });
+  document.querySelectorAll("#sgrid .cell").forEach(c => {
+    c.disabled = true;
+  });
   try {
     const r = await api("/api/games/slots", "POST", { action: "spin", round: st.sround, bet: st.sbet, client: st.sclient, pick: i });
     await sreveal(r);
   } catch (e) {
+    if (e.data && e.data.fatal) {
+      showfatal(e.message, e.data.raw);
+      return;
+    }
     toast(e.message, true);
     sreset();
   }
@@ -668,7 +1202,10 @@ async function sreveal(r) {
 
 async function sver() {
   const r = st.slast;
-  if (!r) { toast("Сначала сыграй раунд", true); return; }
+  if (!r) {
+    toast("Сначала сыграй раунд", true);
+    return;
+  }
   $("svres").textContent = "Считаем...";
   const h = await sha(r.seed);
   if (h !== st.scommit) {
@@ -747,6 +1284,10 @@ async function mstart() {
     shift(r.bet, 0);
     localStorage.setItem("mrmines", JSON.stringify({ round: st.mround, commit: st.mcommit, client: st.mclient, bet }));
   } catch (e) {
+    if (e.data && e.data.fatal) {
+      showfatal(e.message, e.data.raw);
+      return;
+    }
     if (e.data && e.data.round) mresume(e.data.round);
     else toast(e.message, true);
   } finally {
@@ -758,7 +1299,10 @@ async function mclick(i) {
   if (!st.mlive) return;
   try {
     const r = await api("/api/games/mines/click", "POST", { action: "click", round: st.mround, cell: i });
-    if (r.over) { mfin(r); return; }
+    if (r.over) {
+      mfin(r);
+      return;
+    }
     st.mrev = r.revealed;
     st.mstep = r.step;
     st.mmult = r.mult;
@@ -769,7 +1313,9 @@ async function mclick(i) {
     cells[i].disabled = true;
     mstats();
     $("mmsg").textContent = r.auto ? "Все безопасные клетки открыты. Автовыигрыш." : "Безопасно. Множитель " + r.mult.toFixed(2) + "x. Дальше мин больше.";
-  } catch (e) { toast(e.message, true); }
+  } catch (e) {
+    toast(e.message, true);
+  }
 }
 
 function mfin(r) {
@@ -828,8 +1374,15 @@ async function mresume(round) {
     st.mbet = r.bet || saved.bet || 10;
     $("mcommit").textContent = st.mcommit || "—";
     $("mclient").textContent = st.mclient || "—";
-    if (r.over) { st.mlive = false; mfin(r); return; }
-    if (r.st === "new") { mreset(); return; }
+    if (r.over) {
+      st.mlive = false;
+      mfin(r);
+      return;
+    }
+    if (r.st === "new") {
+      mreset();
+      return;
+    }
     st.mlive = true;
     st.mrev = r.revealed || [];
     st.mstep = r.step;
@@ -849,7 +1402,9 @@ async function mresume(round) {
     $("mseed").textContent = "—";
     $("mmsg").textContent = "Раунд продолжается. Забирай или рискуй.";
     localStorage.setItem("mrmines", JSON.stringify({ round: st.mround, commit: st.mcommit, client: st.mclient, bet: st.mbet }));
-  } catch (e) { mreset(); }
+  } catch (e) {
+    mreset();
+  }
 }
 
 async function mlayout(seed, client, clicks) {
@@ -877,7 +1432,10 @@ async function mlayout(seed, client, clicks) {
 
 async function mver() {
   const r = st.mlast;
-  if (!r) { toast("Сначала сыграй раунд", true); return; }
+  if (!r) {
+    toast("Сначала сыграй раунд", true);
+    return;
+  }
   $("mvres").textContent = "Считаем...";
   const h = await sha(r.seed);
   if (h !== st.mcommit) {
@@ -929,7 +1487,10 @@ async function cstart() {
     $("cvres").textContent = "";
     $("cres").hidden = true;
     localStorage.setItem("mrcrash", JSON.stringify({ round: st.cround, commit: st.ccommit, client: st.cclient, bet }));
-    if (r.over) { cfin(r); return; }
+    if (r.over) {
+      cfin(r);
+      return;
+    }
     st.clive = true;
     st.ct0 = r.t0;
     st.coff = r.now - Date.now();
@@ -941,6 +1502,10 @@ async function cstart() {
     cloop();
     st.cpoll = setInterval(cpoll, 900);
   } catch (e) {
+    if (e.data && e.data.fatal) {
+      showfatal(e.message, e.data.raw);
+      return;
+    }
     if (e.data && e.data.round) cresume(e.data.round);
     else {
       toast(e.message, true);
@@ -1008,8 +1573,14 @@ async function cresume(round) {
     st.cbet = r.bet || saved.bet || 10;
     $("ccommit").textContent = st.ccommit || "—";
     $("cclient").textContent = st.cclient || "—";
-    if (r.over) { cfin(r); return; }
-    if (r.st === "new") { creset(); return; }
+    if (r.over) {
+      cfin(r);
+      return;
+    }
+    if (r.st === "new") {
+      creset();
+      return;
+    }
     st.clive = true;
     st.ct0 = r.t0;
     st.coff = 0;
@@ -1023,12 +1594,17 @@ async function cresume(round) {
     cloop();
     st.cpoll = setInterval(cpoll, 900);
     localStorage.setItem("mrcrash", JSON.stringify({ round: st.cround, commit: st.ccommit, client: st.cclient, bet: st.cbet }));
-  } catch (e) { creset(); }
+  } catch (e) {
+    creset();
+  }
 }
 
 async function cver() {
   const r = st.clast;
-  if (!r) { toast("Сначала сыграй раунд", true); return; }
+  if (!r) {
+    toast("Сначала сыграй раунд", true);
+    return;
+  }
   $("cvres").textContent = "Считаем...";
   const h = await sha(r.seed);
   if (h !== st.ccommit) {
@@ -1050,16 +1626,21 @@ async function dout() {
     closem("profilem");
     await refresh();
     toast("Вышел.");
-  } catch (e) { toast(e.message, true); }
+  } catch (e) {
+    toast(e.message, true);
+  }
 }
 
 function showtab(name) {
   st.tab = name;
-  ["slots", "mines", "crash", "krunk"].forEach(t => { $(t).hidden = t !== name; });
+  ["slots", "mines", "crash", "krunk"].forEach(t => {
+    $(t).hidden = t !== name;
+  });
   document.querySelectorAll("#nav .tab").forEach(el => {
     el.classList.toggle("on", el.getAttribute("data-tab") === name);
   });
   inktabs(false);
+  playent($(name));
   if (name === "krunk" && st.me) kload();
 }
 
@@ -1068,7 +1649,9 @@ async function kload() {
     const r = await api("/api/krunk/event");
     st.kev = r;
     krender();
-  } catch (e) { toast(e.message, true); }
+  } catch (e) {
+    toast(e.message, true);
+  }
 }
 
 function ktick() {
@@ -1091,7 +1674,10 @@ function ktick() {
   }
   $("kstart").textContent = "Открыт";
   const left = ev.ends - now;
-  if (left <= 0) { $("ktimer").textContent = "Время вышло"; return; }
+  if (left <= 0) {
+    $("ktimer").textContent = "Время вышло";
+    return;
+  }
   const s = Math.floor(left / 1000);
   const d = Math.floor(s / 86400);
   const h = Math.floor((s % 86400) / 3600);
@@ -1206,8 +1792,11 @@ async function ksave() {
     await api("/api/krunk/event", "POST", { action: "save", title: $("katitle").value, prize: $("kaprize").value, desc: $("kadesc").value, starts, ends, photo: $("kaphoto").value, bankto: $("kabank").value, pay: "bot" });
     toast("Ивент сохранён");
     await kload();
-  } catch (e) { toast(e.message, true); }
-  finally { $("ksave").disabled = false; }
+  } catch (e) {
+    toast(e.message, true);
+  } finally {
+    $("ksave").disabled = false;
+  }
 }
 
 async function kpic() {
@@ -1216,8 +1805,11 @@ async function kpic() {
     await api("/api/krunk/event", "POST", { action: "photo", photo: $("kaphoto").value });
     toast("Фото обновлено");
     await kload();
-  } catch (e) { toast(e.message, true); }
-  finally { $("kpicbtn").disabled = false; }
+  } catch (e) {
+    toast(e.message, true);
+  } finally {
+    $("kpicbtn").disabled = false;
+  }
 }
 
 async function ksell() {
@@ -1225,8 +1817,11 @@ async function ksell() {
   try {
     await api("/api/krunk/event", "POST", { action: "sellopen" });
     toast("Продажа открыта");
-  } catch (e) { toast(e.message, true); }
-  finally { $("ksell").disabled = false; }
+  } catch (e) {
+    toast(e.message, true);
+  } finally {
+    $("ksell").disabled = false;
+  }
 }
 
 async function kfinish() {
@@ -1247,8 +1842,11 @@ async function kmark() {
   try {
     await api("/api/krunk/event", "POST", { action: "mark" });
     toast("Записано в профиль Margy ID");
-  } catch (e) { toast(e.message, true); }
-  finally { $("kmark").disabled = false; }
+  } catch (e) {
+    toast(e.message, true);
+  } finally {
+    $("kmark").disabled = false;
+  }
 }
 
 function authchk() {
@@ -1272,14 +1870,18 @@ async function resume() {
     try {
       const o = JSON.parse(ms);
       if (o.round) await mresume(o.round);
-    } catch (e) { mreset(); }
+    } catch (e) {
+      mreset();
+    }
   }
   const cs = localStorage.getItem("mrcrash");
   if (cs) {
     try {
       const o = JSON.parse(cs);
       if (o.round) await cresume(o.round);
-    } catch (e) { creset(); }
+    } catch (e) {
+      creset();
+    }
   }
   const ss = localStorage.getItem("mrslots");
   if (ss) {
@@ -1300,7 +1902,9 @@ async function resume() {
       } else {
         localStorage.removeItem("mrslots");
       }
-    } catch (e) { localStorage.removeItem("mrslots"); }
+    } catch (e) {
+      localStorage.removeItem("mrslots");
+    }
   }
 }
 
@@ -1311,28 +1915,60 @@ async function loadseq() {
     $("loadtext").textContent = phrases[i];
   }, 900);
   const started = Date.now();
-  try { await refresh(); } catch (e) { toast(e.message, true); }
-  await resume();
-  if (st.kpage) await kload();
-  await sellcheck();
+  let okload = true;
+  try {
+    await refresh();
+  } catch (e) {
+    okload = false;
+    clearInterval(t);
+    if (e.data && e.data.fatal) {
+      showfatal(e.message, e.data.raw);
+      return;
+    }
+    toast(e.message, true);
+  }
+  if (okload) {
+    await resume();
+    if (st.kpage) await kload();
+    await sellcheck();
+  }
   const wait = Math.max(0, 2200 - (Date.now() - started));
   await new Promise(r => setTimeout(r, wait));
   clearInterval(t);
   $("loadtext").textContent = phrases[phrases.length - 1];
   await new Promise(r => setTimeout(r, 650));
   $("load").classList.add("out");
-  setTimeout(() => { $("load").hidden = true; }, 400);
+  setTimeout(() => {
+    $("load").hidden = true;
+    playent(document);
+    inktabs(true);
+  }, 400);
 }
 
 function bindall() {
   const logo = $("logo");
-  logo.addEventListener("error", () => { logo.hidden = true; });
+  logo.addEventListener("error", () => {
+    logo.hidden = true;
+  });
   if (logo.complete && logo.naturalWidth === 0) logo.hidden = true;
-  $("balchip").addEventListener("click", () => { openm("walletm"); wrefresh(); });
+  $("fatalbtn").addEventListener("click", () => {
+    location.reload();
+  });
+  $("balchip").addEventListener("click", () => {
+    openm("walletm");
+    wrefresh();
+  });
   $("setbtn").addEventListener("click", () => openm("setm"));
   $("polbtn").addEventListener("click", () => openm("policym"));
-  $("pbtn").addEventListener("click", () => { openm("profilem"); wrefresh(); });
-  $("invopen").addEventListener("click", () => { closem("profilem"); openm("invm"); invload(); });
+  $("pbtn").addEventListener("click", () => {
+    openm("profilem");
+    wrefresh();
+  });
+  $("invopen").addEventListener("click", () => {
+    closem("profilem");
+    openm("invm");
+    invload();
+  });
   $("pclose").addEventListener("click", () => closem("profilem"));
   $("invclose").addEventListener("click", () => closem("invm"));
   $("prefresh").addEventListener("click", wrefresh);
@@ -1341,15 +1977,27 @@ function bindall() {
   $("setclose").addEventListener("click", () => closem("setm"));
   $("polx").addEventListener("click", () => closem("policym"));
   document.querySelectorAll(".veil").forEach(v => {
-    v.addEventListener("click", e => { if (e.target === v) v.hidden = true; });
+    v.addEventListener("click", e => {
+      if (e.target === v) v.hidden = true;
+    });
   });
   document.addEventListener("keydown", e => {
-    if (e.key === "Escape") document.querySelectorAll(".veil").forEach(v => { v.hidden = true; });
+    if (e.key === "Escape") document.querySelectorAll(".veil").forEach(v => {
+      v.hidden = true;
+    });
   });
-  $("loginbtn").addEventListener("click", () => { location.href = "/api/auth/login?app=main"; });
-  $("wlogin").addEventListener("click", () => { location.href = "/api/auth/login?app=main"; });
-  $("klogin").addEventListener("click", () => { location.href = "/api/auth/login?app=main"; });
-  $("kklogin").addEventListener("click", () => { location.href = "/api/auth/login?app=krunk"; });
+  $("loginbtn").addEventListener("click", () => {
+    location.href = "/api/auth/login?app=main";
+  });
+  $("wlogin").addEventListener("click", () => {
+    location.href = "/api/auth/login?app=main";
+  });
+  $("klogin").addEventListener("click", () => {
+    location.href = "/api/auth/login?app=main";
+  });
+  $("kklogin").addEventListener("click", () => {
+    location.href = "/api/auth/login?app=krunk";
+  });
   document.querySelectorAll("#nav .tab").forEach(el => {
     el.addEventListener("click", e => {
       const t = el.getAttribute("data-tab");
@@ -1369,7 +2017,15 @@ function bindall() {
     b.addEventListener("click", () => {
       const id = b.getAttribute("data-bet");
       const v = b.getAttribute("data-val");
-      $(id).value = v === "max" ? String(st.me ? st.me.maxbet : 100) : v;
+      if (v === "max") {
+        if (!st.me || st.me.maxbet == null) {
+          toast("Лимит ставки неизвестен", true);
+          return;
+        }
+        $(id).value = String(st.me.maxbet);
+        return;
+      }
+      $(id).value = v;
     });
   });
   $("speed").addEventListener("input", () => {
@@ -1390,6 +2046,12 @@ function bindall() {
     localStorage.setItem("mrzoom", String(p.z));
     prefsapply(p);
   });
+  $("inkt").addEventListener("click", () => {
+    const p = prefsload();
+    p.ink = !p.ink;
+    localStorage.setItem("mrink", p.ink ? "1" : "0");
+    prefsapply(p);
+  });
   $("sdeal").addEventListener("click", deal);
   $("sagain").addEventListener("click", sreset);
   $("sverify").addEventListener("click", sver);
@@ -1406,26 +2068,24 @@ function bindall() {
   $("ksell").addEventListener("click", ksell);
   $("kfinish").addEventListener("click", kfinish);
   $("kmark").addEventListener("click", kmark);
-  window.addEventListener("resize", () => inktabs(true));
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => inktabs(true));
 }
 
 function init() {
   setTimeout(() => {
-    if (!$("load").hidden) {
+    if (!$("load").hidden && $("fatal").hidden) {
       $("load").classList.add("out");
       setTimeout(() => {
         $("load").hidden = true;
-        cancelAnimationFrame(mraf);
+        playent(document);
       }, 400);
     }
   }, 12000);
   paint();
   prefsapply(prefsload());
   morphgo();
-  inktabs(true);
   if (authchk()) return;
   bindall();
+  glinit();
   sgrid(false);
   mgrid(false);
   cnum(0, "");
@@ -1436,7 +2096,9 @@ function init() {
     const t = q.get("tab");
     showtab(["slots", "mines", "crash"].includes(t) ? t : "slots");
   }
-  setInterval(() => { if (st.tab === "krunk") ktick(); }, 1000);
+  setInterval(() => {
+    if (st.tab === "krunk") ktick();
+  }, 1000);
   loadseq();
 }
 
