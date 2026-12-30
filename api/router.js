@@ -215,19 +215,6 @@ async function margy(path, tok, opts = {}) {
   } catch { return { ok: false, status: 0, data: null }; }
 }
 
-async function budg() {
-  try {
-    const r = await fetch(cfg.host + "/api/oauth/app/budget", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ client_id: cfg.mid, client_secret: cfg.sec }),
-      signal: AbortSignal.timeout(9000)
-    });
-    const data = await r.json().catch(() => null);
-    return { ok: r.ok, status: r.status, data };
-  } catch { return { ok: false, status: 0, data: null }; }
-}
-
 function picknum(data, keys) {
   const seen = (o, d) => {
     if (d > 4 || o == null) return null;
@@ -295,7 +282,7 @@ async function reserve(tok) {
   if (!tok || !cfg.sec) return { fail: true, raw: "нет токена или секрета" };
   const c = await jget("bcache");
   if (c && c.t > Date.now() - 60000) return { v: c.v, src: c.src, raw: c.raw };
-  const r = await budg();
+  const r = await margy("/api/oauth/app/budget", tok);
   const raw = r.data == null ? "status " + r.status : JSON.stringify(r.data).slice(0, 1500);
   if (!r.ok || r.data == null) return { fail: true, raw };
   const p = bparse(r.data);
