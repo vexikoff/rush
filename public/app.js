@@ -305,6 +305,14 @@ function toast(msg, err) {
 function openm(id) { $(id).hidden = false; }
 function closem(id) { $(id).hidden = true; }
 
+function showfatal(msg, raw) {
+  cancelAnimationFrame(mraf);
+  $("load").hidden = true;
+  $("fataltext").textContent = msg || "Казино не загрузилось";
+  $("fatalraw").textContent = raw || "";
+  $("fatal").hidden = false;
+}
+
 function mshape(kind, t) {
   const c = Math.cos(t);
   const s = Math.sin(t);
@@ -545,6 +553,10 @@ function shift(bet, win) {
 
 function betvalid(bet) {
   if (!st.me) return false;
+  if (st.me.maxbet == null) {
+    toast("Лимит ставки неизвестен", true);
+    return false;
+  }
   if (!Number.isInteger(bet) || bet < st.me.minbet || bet > st.me.maxbet) {
     toast("Ставка от " + st.me.minbet + " до " + st.me.maxbet, true);
     return false;
@@ -582,9 +594,11 @@ function renderme() {
     renderava($("pava"), ini, m.user.avatar);
     renderava($("pavaBig"), ini, m.user.avatar);
   }
-  $("sbet").max = String(m.maxbet);
-  $("mbet").max = String(m.maxbet);
-  $("cbet").max = String(m.maxbet);
+  if (m.maxbet != null) {
+    $("sbet").max = String(m.maxbet);
+    $("mbet").max = String(m.maxbet);
+    $("cbet").max = String(m.maxbet);
+  }
   wrender();
 }
 
@@ -607,7 +621,10 @@ async function wrefresh() {
       st.me.queued = c.queued || 0;
     }
     renderme();
-  } catch (e) { toast(e.message, true); }
+  } catch (e) {
+    if (e.data && e.data.fatal) { showfatal(e.message, e.data.raw); return; }
+    toast(e.message, true);
+  }
 }
 
 async function invload() {
@@ -696,6 +713,7 @@ async function deal() {
     sgrid(true);
     localStorage.setItem("mrslots", JSON.stringify({ round: st.sround, commit: st.scommit, client: st.sclient, bet }));
   } catch (e) {
+    if (e.data && e.data.fatal) { showfatal(e.message, e.data.raw); return; }
     toast(e.message, true);
     $("sdeal").disabled = false;
   }
@@ -709,6 +727,7 @@ async function spin(i) {
     const r = await api("/api/games/slots", "POST", { action: "spin", round: st.sround, bet: st.sbet, client: st.sclient, pick: i });
     await sreveal(r);
   } catch (e) {
+    if (e.data && e.data.fatal) { showfatal(e.message, e.data.raw); return; }
     toast(e.message, true);
     sreset();
   }
@@ -822,6 +841,7 @@ async function mstart() {
     shift(r.bet, 0);
     localStorage.setItem("mrmines", JSON.stringify({ round: st.mround, commit: st.mcommit, client: st.mclient, bet }));
   } catch (e) {
+    if (e.data && e.data.fatal) { showfatal(e.message, e.data.raw); return; }
     if (e.data && e.data.round) mresume(e.data.round);
     else toast(e.message, true);
   } finally {
@@ -1016,6 +1036,7 @@ async function cstart() {
     cloop();
     st.cpoll = setInterval(cpoll, 900);
   } catch (e) {
+    if (e.data && e.data.fatal) { showfatal(e.message, e.data.raw); return; }
     if (e.data && e.data.round) cresume(e.data.round);
     else {
       toast(e.message, true);
@@ -1387,10 +1408,18 @@ async function loadseq() {
     $("loadtext").textContent = phrases[i];
   }, 900);
   const started = Date.now();
-  try { await refresh(); } catch (e) { toast(e.message, true); }
-  await resume();
-  if (st.kpage) await kload();
-  await sellcheck();
+  let okload = true;
+  try { await refresh(); } catch (e) {
+    okload = false;
+    clearInterval(t);
+    if (e.data && e.data.fatal) { showfatal(e.message, e.data.raw); return; }
+    toast(e.message, true);
+  }
+  if (okload) {
+    await resume();
+    if (st.kpage) await kload();
+    await sellcheck();
+  }
   const wait = Math.max(0, 2200 - (Date.now() - started));
   await new Promise(r => setTimeout(r, wait));
   clearInterval(t);
@@ -1400,6 +1429,8 @@ async function loadseq() {
   setTimeout(() => {
     $("load").hidden = true;
     playEnter(document);
+    inkmeasure();
+    inkdraw();
     inktabs(true);
   }, 400);
 }
@@ -1408,6 +1439,7 @@ function bindall() {
   const logo = $("logo");
   logo.addEventListener("error", () => { logo.hidden = true; });
   if (logo.complete && logo.naturalWidth === 0) logo.hidden = true;
+  $("fatalbtn").addEventListener("click", () => { location.reload(); });
   $("balchip").addEventListener("click", () => { openm("walletm"); wrefresh(); });
   $("setbtn").addEventListener("click", () => openm("setm"));
   $("polbtn").addEventListener("click", () => openm("policym"));
@@ -1449,7 +1481,15 @@ function bindall() {
     b.addEventListener("click", () => {
       const id = b.getAttribute("data-bet");
       const v = b.getAttribute("data-val");
-      $(id).value = v === "max" ? String(st.me ? st.me.maxbet : 100) : v;
+      if (v === "max") {
+        if (!st.me || st.me.maxbet == null) {
+          toast("Лимит ставки неизвестен", true);
+          return;
+        }
+        $(id).value = String(st.me.maxbet);
+        return;
+      }
+      $(id).value = v;
     });
   });
   $("speed").addEventListener("input", () => {
@@ -1496,7 +1536,7 @@ function bindall() {
 
 function init() {
   setTimeout(() => {
-    if (!$("load").hidden) {
+    if (!$("load").hidden && $("fatal").hidden) {
       $("load").classList.add("out");
       setTimeout(() => {
         $("load").hidden = true;
